@@ -21,9 +21,61 @@
 
 .demo-hint {
   margin: 16px 0 0;
-  font-size: 12px;
+  font-size: 13px;
   color: hsl(var(--muted-foreground));
   line-height: 1.45;
 }
-.demo-hint strong { color: hsl(var(--foreground)); font-weight: 650; }
+.demo-hint strong { color: hsl(var(--foreground)); font-weight: 700; }
+
+/* Header staff name follows the heavier meta scale. */
+.who { font-size: 14px; }
+.who strong { font-weight: 800; }
+
+/* The store bar lives in the sticky chrome, so it should not stick a second time. */
+.chrome-sticky .store-bar { position: static; top: auto; }
+
+/* Confirm-sheet numbers use the same Anton scale as compact rows.
+   The shipped stylesheet sets the grid and leaves the size unset. */
+.cf-num {
+  font-family: var(--font-heading);
+  font-size: 28px;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: hsl(var(--primary));
+}
+.cf-nm {
+  font-weight: 800;
+  font-size: 18px;
+  line-height: 1.15;
+  min-width: 0;
+  align-self: center;
+}
+.cf-list .badge { width: 116px; text-align: center; justify-self: end; white-space: normal; }
+@media (max-width: 340px) {
+  .cf-list .badge { width: 104px; }
+}
+
+.ord-who, .ocard-who { min-width: 0; max-width: 100%; }
+.app-shell:has(.dock-pin) .toast { bottom: calc(108px + env(safe-area-inset-bottom)); }
+.app-shell .dock-pin { width: min(100%, 560px); }
+.orders-screen .order-row.member-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 72px;
+  padding: 12px 14px;
+}
+.orders-screen .member-row .ord-name { overflow-wrap: normal; }
+.orders-screen label.order-row.selectable {
+  grid-template-areas: "check number due" "check name name";
+}
+.orders-screen label.order-row.selectable .name-primary { overflow-wrap: normal; }
+@media (min-width: 760px) {
+  .app-shell:has(.orders-screen) .dock-pin { width: min(100%, 980px); }
+}
+.sheet-backdrop { z-index: 40; }
+.sheet-backdrop .sheet { max-height: 88dvh; overflow-y: auto; }
+.bt-line span { min-width: 0; }
+.acc-latest .al1, .acc-latest .al2 { overflow-wrap: anywhere; }
 
