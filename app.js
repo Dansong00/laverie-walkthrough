@@ -365,10 +365,13 @@
   function findOrder(id) {
     return state.batch && state.batch.orders.find((o) => o.id === id);
   }
-  function furthestPhase(b) {
-    if (!b || !Array.isArray(b.orders) || !b.orders.length) return b ? b.phase : "planned";
+  function historyPhase(b) {
+    if (!b) return "planned";
+    // Return sent and Returned are batch steps. Orders stay at ready.
+    if (b.phase === "return-sent" || b.phase === "returned") return b.phase;
+    if (!Array.isArray(b.orders) || !b.orders.length) return b.phase || "planned";
     let best = -1;
-    let phase = b.phase;
+    let phase = "planned";
     b.orders.forEach((o) => {
       const index = PHASES.indexOf(o.phase);
       if (index > best) {
@@ -382,7 +385,7 @@
   function banner() {
     return (
       '<div class="brand-bar"></div>' +
-      '<div class="sample-banner" data-sample>Sample data, prototype only · <a href="#/reset" data-reset>Reset demo</a></div>'
+      '<section class="sample-banner" aria-label="Sample data">Sample data, prototype only · <a href="#/reset" data-reset>Reset demo</a></section>'
     );
   }
   function header() {
@@ -795,18 +798,24 @@
     return accordion("order", "Order history", entries, origin, dest, order.phase);
   }
   function batchHistory(b) {
-    const phase = furthestPhase(b);
+    const phase = historyPhase(b);
     const currentIdx = PHASES.indexOf(phase);
     const recorded = {};
     (b.history || []).forEach((h) => {
       const key = h.key || h.phase;
-      recorded[key] = h;
+      if (!isMoveBack(h)) recorded[key] = h;
+    });
+    let reached = currentIdx;
+    Object.keys(recorded).forEach((key) => {
+      const index = PHASES.indexOf(key);
+      if (index > reached) reached = index;
     });
     const rows = [];
-    PHASES.forEach((key, i) => {
-      if (i > currentIdx) return;
-      const rec = recorded[key] || { phase: key, who: STAFF_FULL, time: "", action: "" };
-      rows.push(Object.assign({}, rec, { phase: key, origin: b.origin, dest: b.dest, current: i === currentIdx }));
+    PHASES.forEach((key) => {
+      const rec = recorded[key];
+      const index = PHASES.indexOf(key);
+      if (!rec || index > reached) return;
+      rows.push(Object.assign({}, rec, { phase: key, origin: b.origin, dest: b.dest, current: key === phase }));
     });
     b.orders.forEach((o) => {
       (o.history || []).forEach((h) => {
@@ -816,25 +825,27 @@
       });
     });
     PHASES.forEach((key, i) => {
-      if (i <= currentIdx) return;
+      if (i <= reached) return;
       rows.push({ phase: key, pending: true, origin: b.origin, dest: b.dest });
     });
-    const forward = (b.history || []).filter((h) => !isMoveBack(h));
-    const summaryEntries = forward.length ? forward : b.history || [];
-    if (!summaryEntries.length) {
+    if (!b.history || !b.history.length) {
       return '<div class="acc acc-empty"><h2 class="acc-kicker">Handoff history</h2><span>No handoffs yet.</span></div>';
     }
-    const latest = summaryEntries[summaryEntries.length - 1];
-    const event = latestEvent(latest, b.origin, b.dest);
+    const match = (b.history || []).filter(function (h) {
+      return !isMoveBack(h) && (h.key || h.phase) === phase;
+    }).pop();
+    const summaryEntry = match || { phase: phase, who: STAFF_FULL, time: "", action: "" };
+    const event = latestEvent(summaryEntry, b.origin, b.dest);
     const count = stepText(phase);
+    const status = phaseLabel(phase);
     const items = rows.map((entry) => timelineRow(entry, b.origin, b.dest)).join("");
     return (
       '<details class="acc">' +
-        '<summary aria-label="Handoff history, ' + esc(describe(latest) + ", " + event.who + " · " + event.store + ", " + event.time + ", " + count) + '">' +
+        '<summary aria-label="Handoff history, ' + esc(status + ", " + event.who + " · " + event.store + ", " + event.time + ", " + count) + '">' +
           '<span class="acc-full">' +
             '<span class="acc-kicker"><h2>Handoff history</h2></span>' +
             '<span class="dot" aria-hidden="true"></span>' +
-            '<span class="acc-latest"><span class="al1">' + esc(describe(latest)) + "</span>" +
+            '<span class="acc-latest"><span class="al1">' + esc(status) + "</span>" +
               '<span class="al2"><b>' + esc(event.who) + "</b> · " + esc(event.store) + "</span>" +
               '<span class="al3">' + esc(event.time) + "</span></span>" +
             '<span class="acc-right"><span class="acc-count">' + esc(count) + "</span>" + CHEVRON + "</span>" +
@@ -850,7 +861,7 @@
     const badge = '<span class="badge badge-' + badgeSlug(o.phase) + '">' + esc(phaseLabel(o.phase)) + "</span>";
     const detergent = o.detergent ? '<span class="badge badge-hold">Personal detergent</span>' : "";
     return (
-      '<button type="button" class="ord order-row" data-order-open="' + o.id + '" aria-label="' + esc(accessLabel(o)) + '">' +
+      '<button type="button" class="ord order-row" data-order-open="' + o.id + '" aria-label="' + esc(accessLabel(o) + ", " + phaseLabel(o.phase)) + '">' +
         '<span class="ord-main">' + nameBlock(o, "ord-num", "ord-name", "ord-first") + "</span>" +
         '<span class="ord-sub">' + badge + detergent + "</span>" +
         '<span class="chev" aria-hidden="true">›</span>' +
@@ -1084,7 +1095,77 @@
       return '<li><span class="cf-num">#' + esc(o.id) + '</span><span class="cf-nm"><b>' + html + '</b></span><span class="badge badge-' + badgeSlug(o.phase) + '">' + esc(phaseLabel(o.phase)) + "</span></li>";
     }).join("") + "</ul>";
   }
+  let focusStack = [];
+  let focusMode = "auto";
+  let pendingFocus = null;
+  let lastSheetKey = "";
+  function sheetKey() {
+    if (!state.sheet) return "";
+    return [state.sheet, state.sheetId || "", state.stepbackId || "", (state.confirm && state.confirm.yes) || "", state.removeId || ""].join(":");
+  }
+  function focusSelector(el) {
+    if (!el || !el.getAttribute) return null;
+    if (el.id) return "#" + el.id;
+    const order = el.getAttribute("data-order-open");
+    if (order) return 'button.ord[data-order-open="' + CSS.escape(order) + '"]';
+    const remove = el.getAttribute("data-remove");
+    if (remove) return '[data-remove="' + CSS.escape(remove) + '"]';
+    const switched = el.getAttribute("data-switch");
+    if (switched) return '[data-switch="' + switched + '"]';
+    const action = el.getAttribute("data-action");
+    const id = el.getAttribute("data-id");
+    if (action && id) return '[data-action="' + action + '"][data-id="' + CSS.escape(id) + '"]';
+    if (el.classList && el.classList.contains("dock-btn")) return ".dock-pin .dock-btn";
+    if (action) return '[data-action="' + action + '"]';
+    return null;
+  }
+  function rememberFocus(el) {
+    const sel = focusSelector(el);
+    if (sel) focusStack.push(sel);
+  }
+  function takeFocusTarget() {
+    while (focusStack.length) {
+      const el = document.querySelector(focusStack.pop());
+      if (el) return el;
+    }
+    return null;
+  }
+  function focusableIn(root) {
+    return Array.prototype.filter.call(root.querySelectorAll("a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), summary"), function (el) {
+      if (el.closest("[inert]")) return false;
+      const details = el.closest("details");
+      if (details && !details.open && el.tagName !== "SUMMARY") return false;
+      return el.getClientRects().length > 0;
+    });
+  }
+  function focusSheet(sheet) {
+    const items = focusableIn(sheet);
+    (items[0] || sheet).focus();
+  }
+  function trapSheetTab(e) {
+    if (e.key !== "Tab" || !state.sheet) return;
+    const sheet = document.querySelector(".sheet");
+    if (!sheet) return;
+    const items = focusableIn(sheet);
+    if (!items.length) {
+      e.preventDefault();
+      sheet.focus();
+      return;
+    }
+    const first = items[0];
+    const last = items[items.length - 1];
+    const active = document.activeElement;
+    if (e.shiftKey && (active === first || !sheet.contains(active))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (active === last || !sheet.contains(active))) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
   function openConfirm(spec) {
+    rememberFocus(document.activeElement);
+    focusMode = "auto";
     state.confirm = spec;
     state.sheet = "confirm";
     state.orderMenu = false;
@@ -1289,6 +1370,7 @@
     const from = order.phase;
     if (!(from === "ready" && to === "processing") && !(from === "processing" && to === "received")) return;
     const reason = savedReason();
+    focusMode = "restore";
     stampOrder(order, to, { action: "stepBackOrder", from: from, reason: reason });
     if (state.batch && state.batch.phase === "ready" && !allReady(state.batch)) state.batch.phase = "processing";
     state.sheet = "order";
@@ -1359,6 +1441,8 @@
     if (id === state.store) return;
     const onBuild = route() === "build" && state.selected.length && !force;
     if (onBuild) {
+      rememberFocus(document.activeElement);
+      focusMode = "auto";
       state.sheet = "switch";
       state.pendingStore = id;
       save();
@@ -1409,6 +1493,8 @@
     const open = e.target.closest("[data-order-open]");
     if (open) {
       e.preventDefault();
+      rememberFocus(open);
+      focusMode = "auto";
       state.sheet = "order";
       state.sheetId = open.getAttribute("data-order-open");
       state.orderMenu = false;
@@ -1419,6 +1505,8 @@
     const rm = e.target.closest("[data-remove]");
     if (rm) {
       e.preventDefault();
+      rememberFocus(rm);
+      focusMode = "auto";
       state.sheet = "remove";
       state.removeId = rm.getAttribute("data-remove");
       save();
@@ -1573,6 +1661,7 @@
     }
     if (act === "confirm-yes") {
       e.preventDefault();
+      focusMode = "restore";
       const yes = state.confirm && state.confirm.yes;
       const id = state.confirm && state.confirm.id;
       if (yes === "send") sendBatch();
@@ -1589,6 +1678,7 @@
     }
     if (act === "cancel-confirm") {
       e.preventDefault();
+      focusMode = "restore";
       const back = state.confirm && state.confirm.back;
       state.confirm = null;
       if (back === "order") state.sheet = "order";
@@ -1599,6 +1689,7 @@
     }
     if (act === "cancel-sheet") {
       e.preventDefault();
+      focusMode = "restore";
       state.sheet = null;
       state.removeId = null;
       state.sheetId = null;
@@ -1611,6 +1702,7 @@
     }
     if (act === "confirm-switch") {
       e.preventDefault();
+      focusMode = "restore";
       const to = state.pendingStore;
       state.sheet = null;
       switchStore(to, true);
@@ -1619,6 +1711,8 @@
     if (act === "order-menu") {
       e.preventDefault();
       state.orderMenu = !state.orderMenu;
+      focusMode = "keep";
+      pendingFocus = ".more-btn";
       render();
       return;
     }
@@ -1629,6 +1723,8 @@
       state.stepbackChip = "";
       state.stepbackNote = "";
       state.stepbackAlert = "";
+      rememberFocus(document.querySelector(".more-btn") || actEl);
+      focusMode = "auto";
       state.orderMenu = false;
       state.sheet = "stepback";
       save();
@@ -1639,6 +1735,8 @@
       e.preventDefault();
       state.stepbackChip = actEl.getAttribute("data-chip");
       state.stepbackNote = String(state.stepbackNote || "").slice(0, noteMax());
+      focusMode = "keep";
+      pendingFocus = "#move-note";
       render();
       const input = document.getElementById("move-note");
       if (input) input.focus();
@@ -1646,6 +1744,7 @@
     }
     if (act === "cancel-stepback") {
       e.preventDefault();
+      focusMode = "restore";
       state.sheet = "order";
       state.sheetId = state.stepbackId;
       state.stepbackAlert = "";
@@ -1660,6 +1759,7 @@
     }
     if (act === "refresh-batch") {
       e.preventDefault();
+      focusMode = "restore";
       state.stepbackAlert = "";
       state.sheet = null;
       state.stepbackId = null;
@@ -1815,6 +1915,7 @@
     }
     if (state.sheet === "stepback") bindMoveNote();
     if (state.sheet === "remove") bindRemoveNote();
+    bindSheetFocus();
     if (r === "board" && state.batch && !state.filterOpen && !state.menuOpen && !state.sheet) {
       requestAnimationFrame(function () {
         const hero = document.querySelector(".bt.is-hero");
@@ -1827,8 +1928,40 @@
   document.addEventListener("change", onChange);
   document.addEventListener("submit", onSubmit);
   window.addEventListener("hashchange", render);
+  function bindSheetFocus() {
+    const app = document.getElementById("app");
+    const backdrop = app && app.querySelector(".sheet-backdrop");
+    const key = sheetKey();
+    const changed = key !== lastSheetKey;
+    if (backdrop) {
+      Array.prototype.forEach.call(app.children, function (child) {
+        child.inert = child !== backdrop;
+      });
+      const sheet = backdrop.querySelector(".sheet");
+      if (sheet && !sheet.hasAttribute("tabindex")) sheet.tabIndex = -1;
+      if (focusMode === "keep" && pendingFocus) {
+        const el = document.querySelector(pendingFocus);
+        pendingFocus = null;
+        if (el) el.focus();
+        else if (sheet) focusSheet(sheet);
+      } else if (focusMode === "restore") {
+        const el = takeFocusTarget();
+        if (el && backdrop.contains(el)) el.focus();
+        else if (sheet) focusSheet(sheet);
+      } else if (changed && sheet) focusSheet(sheet);
+    } else if (focusMode === "restore" || (lastSheetKey && !key)) {
+      const el = takeFocusTarget();
+      if (el) el.focus();
+    }
+    focusMode = "auto";
+    pendingFocus = null;
+    lastSheetKey = key;
+  }
+
   document.addEventListener("keydown", function (e) {
+    if (e.key === "Tab") trapSheetTab(e);
     if (e.key === "Escape" && state.sheet) {
+      focusMode = "restore";
       if (state.sheet === "stepback") {
         state.sheet = "order";
         state.sheetId = state.stepbackId;
@@ -1838,6 +1971,9 @@
       } else {
         state.sheet = null;
         state.confirm = null;
+        state.sheetId = null;
+        state.removeId = null;
+        state.pendingStore = null;
       }
       state.orderMenu = false;
       render();
