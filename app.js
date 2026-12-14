@@ -1,33 +1,44 @@
 /* Laverie Transfer — self-contained staff walkthrough.
-   Fake data only. State lives in localStorage. */
+   Fake data only. State lives in localStorage.
+   Screens follow the shipped board, batch, and order UI. */
 (function () {
-  const KEY = "laverie-demo-v2";
+  const KEY = "laverie-demo-v3";
   const WM = "img/laverie-wordmark-orange.png";
   const DEMO_PHONE = "2125550142";
   const DEMO_CODE = "482910";
-  const STAFF = "Nia";
   const STAFF_FULL = "Nia Mensah";
   const ROLE = "Staff";
+  const REASON_LIMIT = 1000;
+  const REASON_JOIN = " — ";
+  const NBH = "\u2011";
+  const NBS = "\u00A0";
+
+  const CHEVRON =
+    '<svg class="acc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  const DOTS =
+    '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg>';
+  const LOCK =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>';
+  const FILTER_ICON =
+    '<svg class="filter-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6.2 7.5V18l-3.6 2v-7.5L4 5z"/></svg>';
 
   const SOHO_ORDERS = [
-    { id: "1842", name: "Maria C.", bags: 2, due: "Due today" },
-    { id: "1851", name: "Luis R.", bags: 2, due: "Due today" },
-    { id: "1837", name: "Priya P.", bags: 2, due: "Due Wed" },
-    { id: "1860", name: "Amara O.", bags: 2, due: "Due Wed" },
-    { id: "1864", name: "Jonah B.", bags: 1, due: "Due Thu" },
-    { id: "1871", name: "Elena R.", bags: 2, due: "Due Thu" },
-    { id: "1829", name: "Diego A.", bags: 3, due: "Due Fri" },
-    { id: "1858", name: "Keiko K.", bags: 1, due: "Personal" }
+    { id: "2417", first: "Dana", last: "Whitfield", bags: 2, due: "Due today" },
+    { id: "2423", first: "Tomas", last: "Marchetti", bags: 1, due: "Due today" },
+    { id: "2431", first: "Ife", last: "Okonkwo-Hargreaves", bags: 3, due: "Due Wed" },
+    { id: "2438", first: "Karin", last: "Lindqvist", bags: 2, due: "Due Wed" },
+    { id: "2445", first: "Sarah", last: "", initial: "S", bags: 1, due: "Due Thu" },
+    { id: "2450", first: "Kofi", last: "Adeyemi", bags: 2, due: "Due Thu" },
+    { id: "2451", first: "Elena", last: "Novak", bags: 1, due: "Due Fri" },
+    { id: "2452", first: "Maya", last: "Castillo-Reyes", bags: 2, due: "Due Fri", detergent: true }
   ];
   const EV_ORDERS = [
-    { id: "1912", name: "Carmen D.", bags: 2, due: "Due today" },
-    { id: "1920", name: "Omar S.", bags: 1, due: "Due today" },
-    { id: "1908", name: "Naomi T.", bags: 2, due: "Due Wed" },
-    { id: "1933", name: "Wei L.", bags: 2, due: "Due Wed" },
-    { id: "1917", name: "Grace M.", bags: 1, due: "Due Thu" },
-    { id: "1899", name: "Isabel F.", bags: 2, due: "Due Thu" },
-    { id: "1926", name: "Andre P.", bags: 3, due: "Due Fri" },
-    { id: "1941", name: "Tomas V.", bags: 1, due: "Personal" }
+    { id: "2408", first: "Ben", last: "Okafor", bags: 2, due: "Due today" },
+    { id: "2412", first: "Priya", last: "Shah", bags: 1, due: "Due today" },
+    { id: "2419", first: "Luca", last: "Romano", bags: 2, due: "Due Wed" },
+    { id: "2460", first: "Jonah", last: "Berg", bags: 1, due: "Due Thu" },
+    { id: "2466", first: "Amara", last: "Diallo", bags: 2, due: "Due Thu" },
+    { id: "2471", first: "Noah", last: "Klein", bags: 3, due: "Due Fri" }
   ];
 
   const PHASES = ["planned", "sent", "received", "processing", "ready", "return-sent", "returned"];
@@ -40,27 +51,38 @@
     "return-sent": "Return sent",
     returned: "Returned"
   };
+  const DEST_PHASES = { received: 1, processing: 1, ready: 1, "return-sent": 1 };
+  const RAIL = {
+    planned: "planned",
+    sent: "sent",
+    received: "received",
+    processing: "processing",
+    ready: "ready-for-return",
+    "return-sent": "return-sent",
+    returned: "returned"
+  };
   const SECTIONS = [
     { key: "planned", label: "Planned" },
     { key: "arriving", label: "Arriving" },
+    { key: "received", label: "Received" },
     { key: "processing", label: "Processing" },
     { key: "ready", label: "Ready for return" },
     { key: "returning", label: "Returning" },
     { key: "returned", label: "Recently returned" }
   ];
-  const FILTER_ICON =
-    '<svg class="filter-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6.2 7.5V18l-3.6 2v-7.5L4 5z"/></svg>';
 
   function defaultOtherBatches() {
     return [
-      { id: "EV-B009", origin: "ev", dest: "soho", phase: "sent", orders: 3, bags: 5, meta: "sent 7:55 AM ET" },
-      { id: "EV-B007", origin: "ev", dest: "soho", phase: "processing", orders: 4, bags: 7, ready: 2, meta: "" },
-      { id: "EV-B006", origin: "ev", dest: "soho", phase: "ready", orders: 4, bags: 7, meta: "" },
-      { id: "SOHO-B013", origin: "soho", dest: "ev", phase: "return-sent", orders: 3, bags: 6, meta: "return sent 2:10 PM ET" },
-      { id: "SOHO-B012", origin: "soho", dest: "ev", phase: "returned", orders: 6, bags: 11, meta: "returned 11:40 AM ET" },
-      { id: "EV-B010", origin: "ev", dest: "soho", phase: "planned", orders: 2, bags: 4, meta: "" },
-      { id: "SOHO-B011", origin: "soho", dest: "ev", phase: "ready", orders: 3, bags: 5, meta: "" },
-      { id: "EV-B005", origin: "ev", dest: "soho", phase: "returned", orders: 5, bags: 8, meta: "returned 10:18 AM ET" }
+      { id: "EV-B009", origin: "ev", dest: "soho", phase: "sent", orders: 3, bags: 5, actor: "Chris Mensah", time: "7:55 AM ET" },
+      { id: "EV-B008", origin: "ev", dest: "soho", phase: "processing", orders: 2, bags: 3, ready: 1, actor: "Chris Mensah", time: "8:40 AM ET" },
+      { id: "EV-B007", origin: "ev", dest: "soho", phase: "processing", orders: 4, bags: 7, ready: 2, actor: "Chris Mensah", time: "9:10 AM ET" },
+      { id: "EV-B006", origin: "ev", dest: "soho", phase: "ready", orders: 4, bags: 7, actor: "Chris Mensah", time: "11:05 AM ET" },
+      { id: "SOHO-B013", origin: "soho", dest: "ev", phase: "return-sent", orders: 3, bags: 6, actor: "Nia Mensah", time: "2:10 PM ET" },
+      { id: "SOHO-B012", origin: "soho", dest: "ev", phase: "returned", orders: 6, bags: 11, actor: "Nia Mensah", time: "11:40 AM ET" },
+      { id: "EV-B010", origin: "ev", dest: "soho", phase: "planned", orders: 2, bags: 4, actor: "Chris Mensah", time: "7:12 AM ET" },
+      { id: "SOHO-B015", origin: "soho", dest: "ev", phase: "planned", orders: 2, bags: 3, actor: "Nia Mensah", time: "8:05 AM ET" },
+      { id: "SOHO-B011", origin: "soho", dest: "ev", phase: "ready", orders: 3, bags: 5, actor: "Chris Mensah", time: "1:15 PM ET" },
+      { id: "EV-B005", origin: "ev", dest: "soho", phase: "returned", orders: 5, bags: 8, actor: "Chris Mensah", time: "10:18 AM ET" }
     ];
   }
 
@@ -69,15 +91,21 @@
       signedIn: false,
       store: "soho",
       phone: "",
-      selected: ["1842", "1851", "1837", "1860"],
+      selected: ["2417", "2423", "2431", "2438"],
       batch: null,
       otherBatches: defaultOtherBatches(),
       hiddenSections: [],
       savedHidden: [],
       sheet: null,
+      sheetId: null,
       removeId: null,
       stepbackId: null,
       stepbackTo: null,
+      stepbackChip: "",
+      stepbackNote: "",
+      stepbackAlert: "",
+      orderMenu: false,
+      confirm: null,
       pendingStore: null,
       codeError: "",
       menuOpen: false,
@@ -94,13 +122,20 @@
       next.menuOpen = false;
       next.filterOpen = false;
       next.toast = null;
+      next.orderMenu = false;
+      next.stepbackAlert = "";
       return next;
     } catch (e) {
       return defaultState();
     }
   }
   function save() {
-    const { menuOpen, filterOpen, toast, ...rest } = state;
+    const rest = Object.assign({}, state);
+    delete rest.menuOpen;
+    delete rest.filterOpen;
+    delete rest.toast;
+    delete rest.orderMenu;
+    delete rest.stepbackAlert;
     localStorage.setItem(KEY, JSON.stringify(rest));
   }
   function resetDemo() {
@@ -123,7 +158,7 @@
     );
   }
   function esc(s) {
-    return String(s)
+    return String(s == null ? "" : s)
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
@@ -141,20 +176,64 @@
   function storeName(id) {
     return id === "ev" ? "East Village" : "SoHo";
   }
-  function storeHeading(id) {
-    return id === "ev" ? "EAST VILLAGE" : "SOHO";
-  }
   function routeLabel(origin) {
-    return origin === "ev" ? "East Village → SoHo" : "SoHo → East Village";
+    return storeName(origin) + " → " + storeName(origin === "ev" ? "soho" : "ev");
   }
   function ordersFor(store) {
     return store === "ev" ? EV_ORDERS : SOHO_ORDERS;
   }
-  function bagTotal(orders) {
-    return orders.reduce((n, o) => n + o.bags, 0);
+  function staffLabel(name) {
+    const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return "";
+    if (parts.length === 1) return parts[0];
+    const initial = Array.from(parts[parts.length - 1])[0];
+    return initial ? parts[0] + " " + initial + "." : parts[0];
   }
-  function firstName(full) {
-    return (full || "").split(" ")[0] || STAFF;
+  function displayName(o) {
+    const first = String((o && o.first) || "").trim();
+    const last = String((o && o.last) || "").trim();
+    const initial = String((o && (o.initial || (last ? Array.from(last)[0] : ""))) || "").trim();
+    if (last) return { primary: last.replace(/-/g, NBH), secondary: first };
+    if (first && initial) return { primary: first + NBS + initial + ".", secondary: "" };
+    if (first) return { primary: first, secondary: "" };
+    if (initial) return { primary: initial + ".", secondary: "" };
+    if (o && o.name) return { primary: o.name, secondary: "" };
+    return { primary: "", secondary: "" };
+  }
+  function personLabel(o) {
+    const name = displayName(o);
+    const primary = name.primary.replaceAll(NBS, " ").replaceAll(NBH, "-");
+    return [primary, name.secondary].filter(Boolean).join(", ");
+  }
+  function accessLabel(o) {
+    return ["#" + o.id, personLabel(o)].filter(Boolean).join(" ");
+  }
+  function nameBlock(o, numClass, nameClass, firstClass) {
+    const name = displayName(o);
+    return (
+      '<span class="' + numClass + '">#' + esc(o.id) + "</span>" +
+      '<span class="' + (numClass === "ord-num" ? "ord-who" : "ocard-who") + '">' +
+        (name.primary ? '<span class="' + nameClass + '">' + esc(name.primary) + "</span>" : "") +
+        (name.secondary ? '<span class="' + firstClass + '">' + esc(name.secondary) + "</span>" : "") +
+      "</span>"
+    );
+  }
+  function phaseLabel(key) {
+    return PHASE_LABEL[key] || key || "";
+  }
+  function badgeSlug(phase) {
+    if (phase === "ready") return "ready";
+    return phase || "planned";
+  }
+  function stepOf(phase) {
+    const index = PHASES.indexOf(phase);
+    return index < 0 ? 0 : index + 1;
+  }
+  function stepText(phase) {
+    return "Step " + stepOf(phase) + " of 7";
+  }
+  function countText(n, one, many) {
+    return n + " " + (n === 1 ? one : many);
   }
 
   function hashRoute() {
@@ -193,6 +272,7 @@
     }
     if (r === "planned" && !state.batch) r = "build";
     if (r === "batch" && !state.batch) r = "board";
+    if (r === "batch" && state.batch && derivedPhase(state.batch) === "planned") r = "planned";
     if (r === "send") {
       sendBatchFromRoute();
       r = state.batch && state.batch.phase !== "planned" ? "batch" : "planned";
@@ -201,46 +281,82 @@
     return r;
   }
 
-  /* ---------- derived batch / order helpers ---------- */
   function readyCount(b) {
     if (!b || !b.orders) return 0;
+    if (!Array.isArray(b.orders)) return b.ready || 0;
     return b.orders.filter((o) => o.phase === "ready").length;
   }
+  function orderTotal(b) {
+    if (!b) return 0;
+    return Array.isArray(b.orders) ? b.orders.length : Number(b.orders) || 0;
+  }
   function processingCount(b) {
-    if (!b || !b.orders) return 0;
+    if (!b || !Array.isArray(b.orders)) return 0;
     return b.orders.filter((o) => o.phase === "processing").length;
   }
+  function receivedCount(b) {
+    if (!b || !Array.isArray(b.orders)) return 0;
+    return b.orders.filter((o) => o.phase === "received").length;
+  }
   function allReady(b) {
-    return b && b.orders && b.orders.length > 0 && readyCount(b) === b.orders.length;
+    return b && Array.isArray(b.orders) && b.orders.length > 0 && readyCount(b) === b.orders.length;
   }
   function derivedPhase(b) {
     if (!b) return null;
-    if (b.phase === "planned" || b.phase === "sent" || b.phase === "return-sent" || b.phase === "returned") {
-      return b.phase;
-    }
+    if (!Array.isArray(b.orders)) return b.phase;
+    if (b.phase === "planned" || b.phase === "sent" || b.phase === "return-sent" || b.phase === "returned") return b.phase;
     if (allReady(b)) return "ready";
     if (b.orders.some((o) => o.phase === "processing" || o.phase === "ready")) return "processing";
     return "received";
   }
-  function readyLabel(b) {
-    if (!b || !b.orders || !b.orders.length) return "";
-    const n = readyCount(b);
-    const m = b.orders.length;
-    if (n === 0) return "";
-    return n + " of " + m + " ready";
+  function isMoveBack(entry) {
+    if (!entry) return false;
+    if (entry.action === "stepBackOrder") return true;
+    if (!entry.from) return false;
+    return PHASES.indexOf(entry.phase) < PHASES.indexOf(entry.from);
+  }
+  function verb(entry) {
+    if (isMoveBack(entry)) {
+      const phase = phaseLabel(entry.phase);
+      return entry.reason ? "moved back to " + phase + " · " + entry.reason : "moved back to " + phase;
+    }
+    const map = {
+      startProcessing: "started processing",
+      markReady: "marked it ready",
+      receive: "received the batch",
+      send: "sent the batch",
+      sendReturn: "sent the return",
+      acknowledgeReturn: "marked it returned",
+      create: "planned the batch"
+    };
+    return map[entry.action] || phaseLabel(entry.phase);
+  }
+  function actingStore(origin, dest, phase) {
+    return DEST_PHASES[phase] ? dest : origin;
+  }
+  function latestEvent(entry, origin, dest) {
+    const store = storeName(actingStore(origin, dest, entry.phase));
+    const who = staffLabel(entry.who);
+    return {
+      who: who,
+      store: store,
+      time: entry.time,
+      line: who + " · " + store + " " + verb(entry)
+    };
+  }
+  function describe(entry) {
+    if (isMoveBack(entry)) return "Moved back to " + phaseLabel(entry.phase);
+    if (entry.reason && entry.from) return phaseLabel(entry.from) + " → " + phaseLabel(entry.phase);
+    return phaseLabel(entry.phase);
   }
   function stampOrder(order, phase, extra) {
-    const entry = Object.assign(
-      { phase: phase, who: STAFF, time: nowET() },
-      extra || {}
-    );
+    const entry = Object.assign({ phase: phase, action: extra && extra.action, who: STAFF_FULL, time: nowET() }, extra || {});
     order.history = (order.history || []).concat([entry]);
     order.phase = phase;
-    order.lastStamp = entry;
   }
   function stampBatch(b, phase, extra) {
     const entry = Object.assign(
-      { phase: PHASE_LABEL[phase], who: STAFF, time: nowET(), key: phase },
+      { phase: phase, action: extra && extra.action, who: STAFF_FULL, time: nowET(), key: phase },
       extra || {}
     );
     b.history = (b.history || []).concat([entry]);
@@ -249,31 +365,47 @@
   function findOrder(id) {
     return state.batch && state.batch.orders.find((o) => o.id === id);
   }
+  function historyPhase(b) {
+    if (!b) return "planned";
+    // Return sent and Returned are batch steps. Orders stay at ready.
+    if (b.phase === "return-sent" || b.phase === "returned") return b.phase;
+    if (!Array.isArray(b.orders) || !b.orders.length) return b.phase || "planned";
+    let best = -1;
+    let phase = "planned";
+    b.orders.forEach((o) => {
+      const index = PHASES.indexOf(o.phase);
+      if (index > best) {
+        best = index;
+        phase = o.phase;
+      }
+    });
+    return phase;
+  }
 
-  /* ---------- chrome ---------- */
   function banner() {
     return (
       '<div class="brand-bar"></div>' +
-      '<div class="sample-banner" data-sample>Sample data, prototype only · <a href="#/reset" data-reset>Reset demo</a></div>'
+      '<section class="sample-banner" aria-label="Sample data">Sample data, prototype only · <a href="#/reset" data-reset>Reset demo</a></section>'
     );
   }
   function header() {
     const open = state.menuOpen;
     const menuBtn =
-      '<a class="menu-btn' + (open ? " is-open" : "") + '" href="#/menu" data-action="menu" aria-label="' +
+      '<button type="button" class="menu-btn' + (open ? " is-open" : "") + '" data-action="menu" aria-label="' +
       (open ? "Close menu" : "Open menu") + '" aria-haspopup="menu" aria-expanded="' + (open ? "true" : "false") + '">' +
-      '<span class="hamburger" aria-hidden="true"><span></span><span></span><span></span></span></a>';
+      '<span class="hamburger" aria-hidden="true"><span></span><span></span><span></span></span></button>';
     const panel = open
-      ? '<div class="account-menu" role="menu" aria-label="Account">' +
+      ? '<div class="menu-backdrop" data-action="menu-close"></div>' +
+        '<div class="account-menu" role="menu" aria-label="Account">' +
         '<a href="#/profile" role="menuitem">Profile</a>' +
-        '<a class="is-danger" href="#/phone" data-signout role="menuitem">Sign out</a>' +
+        '<button type="button" class="is-danger" data-signout role="menuitem">Sign out</button>' +
         "</div>"
       : "";
     return (
       '<header class="e2e-header">' +
-        '<a href="#/board"><img class="wordmark" src="' + WM + '" alt="Laverie" /></a>' +
+        '<a href="#/board" aria-label="Transfer board"><img class="wordmark" src="' + WM + '" alt="Laverie" /></a>' +
         '<div class="who-menu">' +
-          '<div class="who"><strong>' + esc(STAFF) + " · " + esc(ROLE) + "</strong></div>" +
+          '<div class="who"><strong>' + esc(staffLabel(STAFF_FULL)) + " · " + esc(ROLE) + "</strong></div>" +
           menuBtn +
           panel +
         "</div>" +
@@ -287,16 +419,21 @@
       "</a></p>"
     );
   }
+  function chrome(withStore) {
+    return '<div class="chrome-sticky">' + banner() + header() + (withStore ? storeBar() : "") + "</div>";
+  }
   function storeBar() {
     const evOn = state.store === "ev";
     const hidden = (state.hiddenSections || []).length;
-    const badge = hidden ? '<span class="filter-badge">' + hidden + "</span>" : "";
+    const badge = hidden
+      ? '<span class="filter-badge" role="img" aria-label="' + hidden + ' sections hidden">' + hidden + "</span>"
+      : "";
     const filterOpen = state.filterOpen;
     const filterBtn =
-      '<a class="filter-btn' + (filterOpen ? " is-open" : "") + '" href="#/filter" data-action="filter" aria-label="' +
-      (filterOpen ? "Close section filter" : "Filter board sections") +
+      '<button type="button" class="filter-btn' + (filterOpen ? " is-open" : "") + '" data-action="filter" aria-label="' +
+      (filterOpen ? "Close section filter" : "Board sections") +
       '" aria-haspopup="dialog" aria-expanded="' + (filterOpen ? "true" : "false") + '">' +
-      FILTER_ICON + badge + "</a>";
+      '<span class="sr-only">Board sections</span>' + FILTER_ICON + badge + "</button>";
     const checks = SECTIONS.map((s) => {
       const on = state.hiddenSections.indexOf(s.key) === -1;
       return (
@@ -306,11 +443,11 @@
     }).join("");
     const panel = filterOpen
       ? '<div class="view-panel view-panel-drop" role="group" aria-label="Board sections">' +
-        '<p class="view-default-note">Uncheck a section to hide it. Save a selection as your default on this phone.</p>' +
+        '<p class="view-default-note">Uncheck a section to hide it. Save a selection as your default.</p>' +
         checks +
         '<div class="view-panel-actions">' +
-          '<a class="btn" href="#/save-default" data-action="save-default">Save as my default</a>' +
-          '<a class="btn btn-outline" href="#/filter-done" data-action="filter-done">Done</a>' +
+          '<button type="button" class="btn" data-action="save-default">Save as my default</button>' +
+          '<button type="button" class="btn btn-outline" data-action="filter-done">Done</button>' +
         "</div></div>"
       : "";
     return (
@@ -318,13 +455,13 @@
         '<div class="store-band"></div>' +
         '<div class="store-bar-inner">' +
           '<div class="store-bar-row store-bar-title">' +
-            '<h1 class="store-name">' + storeHeading(state.store) + "</h1>" +
+            '<h2 class="store-name">' + esc(storeName(state.store)) + "</h2>" +
             '<span class="updated">Updated just now</span>' +
           "</div>" +
           '<div class="store-bar-row store-bar-controls">' +
-            '<nav class="switch store-switch" aria-label="Origin store">' +
-              '<a href="#/store/soho" data-switch="soho"' + (evOn ? "" : ' class="is-on"') + ">SoHo</a>" +
-              '<a href="#/store/ev" data-switch="ev"' + (evOn ? ' class="is-on"' : "") + ">East Village</a>" +
+            '<nav class="switch store-switch" aria-label="Store">' +
+              '<a href="#/store/soho" data-switch="soho"' + (evOn ? "" : ' class="is-on" aria-current="page"') + ">SoHo</a>" +
+              '<a href="#/store/ev" data-switch="ev"' + (evOn ? ' class="is-on" aria-current="page"' : "") + ">East Village</a>" +
             "</nav>" +
             filterBtn +
           "</div>" +
@@ -333,10 +470,6 @@
       "</div>"
     );
   }
-  function boardChrome() {
-    return '<div class="chrome-sticky">' + header() + storeBar() + "</div>";
-  }
-
   function toastHtml() {
     if (!state.toast) return "";
     return '<div class="toast" role="status">' + esc(state.toast.text) + "</div>";
@@ -353,8 +486,17 @@
       }
     }, 4000);
   }
+  function sheetWrap(title, body, labelledBy) {
+    return (
+      '<div class="sheet-backdrop">' +
+        '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="' + (labelledBy || "sheet-title") + '">' +
+          '<h2 id="sheet-title">' + title + "</h2>" +
+          body +
+        "</div>" +
+      "</div>"
+    );
+  }
 
-  /* ---------- views ---------- */
   function viewPhone() {
     return (
       banner() +
@@ -372,7 +514,7 @@
     );
   }
   function viewCodeSent() {
-    const err = state.codeError ? '<p class="field-error">' + esc(state.codeError) + "</p>" : "";
+    const err = state.codeError ? '<p class="field-error" id="sign-in-error" role="status">' + esc(state.codeError) + "</p>" : "";
     return (
       banner() +
       '<main class="e2e auth">' +
@@ -381,101 +523,116 @@
         '<form data-form="code">' +
           '<label class="field-label" for="otp">One-time code</label>' +
           '<div class="otp-wrap">' +
-            '<input id="otp" class="otp-real" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" autocapitalize="off" autocorrect="off" spellcheck="false" />' +
+            '<input id="otp" class="otp-real" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" minlength="6" maxlength="6" autocapitalize="off" autocorrect="off" spellcheck="false"' +
+              (state.codeError ? ' aria-describedby="sign-in-error"' : "") + " />" +
             '<div class="otp-slots" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>' +
           "</div>" +
           err +
           '<button class="btn" type="submit">Continue</button>' +
         "</form>" +
-        '<p class="link-row">Didn’t get it? <a class="resend" href="#/code-sent" data-action="resend">Resend code</a></p>' +
+        '<p class="link-row">Didn’t get it? <button type="button" class="resend" data-action="resend">Resend code</button></p>' +
         '<p class="link-row"><a href="#/phone">Use a different number</a></p>' +
         '<p class="demo-hint">The demo code is <strong>482910</strong>.</p>' +
       "</main>"
     );
   }
 
-  function heroOnBoard(store) {
-    const b = state.batch;
-    if (!b) return null;
-    const originHere = b.origin === store;
-    const destHere = b.dest === store;
-    const phase = derivedPhase(b);
+  function sectionOf(item, store) {
+    const phase = Array.isArray(item.orders) ? derivedPhase(item) : item.phase;
+    const originHere = item.origin === store;
+    const destHere = item.dest === store;
     if (phase === "planned" && originHere) return "planned";
     if (phase === "sent" && destHere) return "arriving";
-    if ((phase === "received" || phase === "processing") && destHere) return "processing";
+    if (phase === "received" && destHere) return "received";
+    if (phase === "processing" && destHere) return "processing";
     if (phase === "ready" && destHere) return "ready";
     if (phase === "return-sent" && (originHere || destHere)) return "returning";
     if (phase === "returned" && originHere) return "returned";
     return null;
   }
-  function otherInGroup(store, group) {
-    return state.otherBatches.filter((b) => {
-      const originHere = b.origin === store;
-      const destHere = b.dest === store;
-      if (group === "planned") return b.phase === "planned" && originHere;
-      if (group === "arriving") return b.phase === "sent" && destHere;
-      if (group === "processing") return (b.phase === "received" || b.phase === "processing") && destHere;
-      if (group === "ready") return b.phase === "ready" && destHere;
-      if (group === "returning") return b.phase === "return-sent" && (originHere || destHere);
-      if (group === "returned") return b.phase === "returned" && originHere;
-      return false;
-    });
-  }
-  function countChipHtml(text) {
-    if (!text) return "";
-    return '<div class="badges"><span class="count-chip">' + esc(text) + "</span></div>";
-  }
-  function batchRowHero() {
-    const b = state.batch;
-    const orders = b.orders.length;
-    const bags = bagTotal(b.orders);
-    const chip = allReady(b) || derivedPhase(b) === "planned" || derivedPhase(b) === "sent" || derivedPhase(b) === "return-sent" || derivedPhase(b) === "returned"
-      ? ""
-      : countChipHtml(readyLabel(b));
-    const href = derivedPhase(b) === "planned" ? "#/planned" : "#/batch";
-    const extra = b.meta ? " · " + b.meta : "";
+  function progressHtml(ready, total, label) {
+    if (!(ready > 0 && ready < total)) return "";
+    const cells = [];
+    for (let i = 0; i < total; i++) cells.push("<i" + (i < ready ? ' class="on"' : "") + "></i>");
+    const text = label || ready + " of " + total + " ready";
     return (
-      '<a class="batch-row" href="' + href + '">' +
-        '<div class="batch-id">' + esc(b.id) + "</div>" +
-        chip +
-        '<div class="batch-meta">' + routeLabel(b.origin) + " · " + orders + " " + (orders === 1 ? "order" : "orders") +
-          (orders ? " · " + bags + " " + (bags === 1 ? "bag" : "bags") : "") + extra + "</div>" +
-      "</a>"
-    );
-  }
-  function batchRowOther(b) {
-    const chip = b.ready && b.ready < b.orders ? countChipHtml(b.ready + " of " + b.orders + " ready") : "";
-    const extra = b.meta ? " · " + b.meta : "";
-    return (
-      '<div class="batch-row">' +
-        '<div class="batch-id">' + esc(b.id) + "</div>" +
-        chip +
-        '<div class="batch-meta">' + routeLabel(b.origin) + " · " + b.orders + " orders" +
-          (b.bags ? " · " + b.bags + " bags" : "") + extra + "</div>" +
+      '<div class="prog" role="img" aria-label="' + esc(text) + '">' +
+        '<div class="prog-top"><span>' + esc(text) + "</span></div>" +
+        '<div class="prog-bar" aria-hidden="true">' + cells.join("") + "</div>" +
       "</div>"
     );
   }
-  function groupCard(store, key, label) {
-    if (state.hiddenSections.indexOf(key) !== -1) return "";
-    const hero = heroOnBoard(store) === key ? batchRowHero() : "";
-    const others = otherInGroup(store, key).map(batchRowOther).join("");
-    const body = hero + others || '<p class="empty-group">None right now</p>';
+  function cardAction(item, store, live) {
+    const phase = live ? derivedPhase(item) : item.phase;
+    const section = sectionOf(item, store);
+    if (!live) return "";
+    if (section === "planned" && item.origin === store) {
+      return '<a class="btn btn-outline bt-act" href="#/planned">Review &amp; send<span aria-hidden="true">›</span></a>';
+    }
+    if (section === "arriving" && item.dest === store) {
+      return '<button type="button" class="btn btn-outline bt-act" data-action="ask-receive">Mark received</button>';
+    }
+    if (section === "ready" && item.dest === store) {
+      return '<button type="button" class="btn btn-outline bt-act" data-action="ask-return">Mark return sent</button>';
+    }
+    if (section === "returning" && item.origin === store) {
+      return '<button type="button" class="btn btn-outline bt-act" data-action="ask-ack">Acknowledge return</button>';
+    }
+    return phase ? "" : "";
+  }
+  function batchCard(item, store, live) {
+    const phase = live ? derivedPhase(item) : item.phase;
+    const total = orderTotal(item);
+    const ready = readyCount(item);
+    const last = live && item.history && item.history.length ? item.history[item.history.length - 1] : null;
+    const actor = staffLabel(live ? (last ? last.who : STAFF_FULL) : item.actor);
+    const when = live ? (last ? last.time : "") : item.time;
+    const href = phase === "planned" ? "#/planned" : "#/batch";
+    const bodyInner =
+      '<div class="bt-top"><span class="bt-id">' + esc(item.id) + '</span><span class="bt-chev" aria-hidden="true">›</span></div>' +
+      '<p class="bt-line bt-status"><span><i class="sdot" aria-hidden="true"></i><b>' + esc(phaseLabel(phase)) + "</b></span>" +
+        (actor ? "<span>by " + esc(actor) + " · " + esc(when) + "</span>" : "") +
+      "</p>" +
+      '<p class="bt-line"><span>' + esc(routeLabel(item.origin)) + "</span><span>" + esc(countText(total, "order", "orders")) + "</span></p>" +
+      (phase === "planned" && !total ? '<p class="bt-line bt-extra"><span>Planned (empty)</span></p>' : "") +
+      (phase === "returned" ? '<p class="bt-line bt-extra"><span>' + total + " of " + total + " returned</span></p>" : "");
+    const body = live
+      ? '<a class="bt-body" href="' + href + '" aria-label="' + esc(item.id) + '">' + bodyInner + "</a>"
+      : '<div class="bt-body">' + bodyInner + "</div>";
     return (
-      '<section class="board-group">' +
-        '<div class="group-label">' + label + "</div>" +
-        '<div class="card">' + body + "</div>" +
-      "</section>"
+      '<li class="bt s-' + (RAIL[phase] || "planned") + (live ? " is-hero" : "") + '">' +
+        body +
+        progressHtml(ready, total) +
+        cardAction(item, store, live) +
+      "</li>"
     );
   }
   function viewBoard() {
     const store = state.store;
+    const hiddenAll = state.hiddenSections.length === SECTIONS.length;
+    const groups = SECTIONS.map((s) => {
+      if (state.hiddenSections.indexOf(s.key) !== -1) return "";
+      const cards = [];
+      if (state.batch && sectionOf(state.batch, store) === s.key) cards.push(batchCard(state.batch, store, true));
+      state.otherBatches.forEach((b) => {
+        if (sectionOf(b, store) === s.key) cards.push(batchCard(b, store, false));
+      });
+      const body = cards.length
+        ? '<ul class="bt-grid">' + cards.join("") + "</ul>"
+        : '<p class="empty-group">No batches</p>';
+      return '<section class="board-group" aria-label="' + esc(s.label) + '"><h2 class="group-label">' + esc(s.label) + "</h2>" + body + "</section>";
+    }).join("");
     return (
-      banner() +
-      boardChrome() +
-      '<main class="e2e-body">' +
-        '<div class="cta-row"><a class="btn" href="#/build">Create Transfer</a></div>' +
-        SECTIONS.map((s) => groupCard(store, s.key, s.label)).join("") +
+      chrome(true) +
+      '<main class="board-list">' +
+        '<h1 class="sr-only">Transfer board</h1>' +
+        '<div class="e2e-body">' +
+          '<div class="cta-row"><a class="btn" href="#/build">Create Transfer</a></div>' +
+          (hiddenAll ? "<p>All sections are hidden. Choose sections to show above.</p>" : "") +
+          groups +
+        "</div>" +
       "</main>" +
+      confirmHtml() +
       toastHtml()
     );
   }
@@ -488,404 +645,585 @@
     }
     return ordersFor(store).filter((o) => !taken.has(o.id));
   }
-  function orderPickRow(o, selected) {
-    const cls = "order-row selectable" + (selected ? " is-selected" : "");
-    const chk = selected ? " checked" : "";
+  function selectionSummary() {
+    const store = storeName(state.store);
+    const list = eligibleList();
+    const n = list.filter((o) => state.selected.indexOf(o.id) !== -1).length;
+    if (!n) return "No " + store + " orders selected";
+    if (n === 1) return "1 " + store + " order selected";
+    return n + " " + store + " orders selected";
+  }
+  function pickRow(o) {
+    const on = state.selected.indexOf(o.id) !== -1;
+    const name = displayName(o);
     return (
-      '<div class="' + cls + '" data-order="' + o.id + '">' +
-        '<input class="check" type="checkbox"' + chk + " />" +
-        '<span class="onum">#' + o.id + "</span>" +
-        '<span class="name">' + esc(o.name) + "</span>" +
-        '<span class="bags">' + o.bags + (o.bags === 1 ? " bag" : " bags") + "</span>" +
-        '<span class="badge badge-hold">' + esc(o.due) + "</span>" +
-      "</div>"
+      "<li><label class=\"order-row selectable\">" +
+        '<input class="check" type="checkbox" name="add" value="' + o.id + '" data-order="' + o.id + '" aria-label="#' + o.id + '"' + (on ? " checked" : "") + " />" +
+        '<strong class="onum">#' + o.id + "</strong>" +
+        '<span class="customer-name">' +
+          (name.primary ? '<span class="name-primary">' + esc(name.primary) + "</span>" : "") +
+          (name.secondary ? '<span class="name-secondary">' + esc(name.secondary) + "</span>" : "") +
+        "</span>" +
+        '<small class="due">' + esc(o.detergent ? "Personal detergent" : (o.due || "No due date")) + "</small>" +
+      "</label></li>"
     );
   }
   function viewBuild() {
     const store = state.store;
     const list = eligibleList();
-    const selected = list.filter((o) => state.selected.indexOf(o.id) !== -1);
-    const bags = bagTotal(selected);
-    const n = selected.length;
-    const summary = n
-      ? n + " " + storeName(store) + " " + (n === 1 ? "order" : "orders") + " selected · " + bags + " " + (bags === 1 ? "bag" : "bags")
-      : "No " + storeName(store) + " orders selected";
-    const ctaLabel = "Create " + storeName(store) + " batch";
-    const emptyLabel = "Create empty " + storeName(store) + " batch";
-    const blocked = state.batch && state.batch.phase !== "returned";
-    const disabled = blocked
-      ? '<p class="auth-hint">A batch is already in progress (' + esc(state.batch.id) + "). Open it from the board to continue.</p>"
+    const editing = state.batch && state.batch.phase === "planned" && state.batch.origin === store;
+    const blocked = state.batch && !editing && state.batch.phase !== "returned";
+    const blockedNote = blocked
+      ? '<p class="banner banner-warn">A batch is already in progress (' + esc(state.batch.id) + "). Open it from the board to continue.</p>"
       : "";
-    const createHref = n && !blocked ? "#/create" : "#/build";
-    const createCls = n && !blocked ? "btn" : "btn is-disabled";
+    const title = editing ? state.batch.id : "Create Transfer";
+    const sub = editing
+      ? routeLabel(store) + " · " + countText(state.batch.orders.length, "order", "orders") + " · Planned"
+      : routeLabel(store);
     return (
-      banner() +
-      header() +
-      '<main class="e2e-body">' +
+      chrome(false) +
+      '<div class="store-band"></div>' +
+      '<main class="e2e-body orders-screen">' +
         backRow("#/board", storeName(store) + " board") +
-        '<h1 class="flow-title">Create Transfer</h1>' +
-        '<p class="flow-sub">' + routeLabel(store) + "</p>" +
-        '<p class="orders-summary" data-selection-summary>' + summary + "</p>" +
-        '<div class="card orders-card">' +
-          '<div class="group-label">Eligible at ' + storeName(store) + "</div>" +
-          list.map((o) => orderPickRow(o, state.selected.indexOf(o.id) !== -1)).join("") +
-        "</div>" +
-        '<div class="btn-row">' +
-          '<a class="' + createCls + '" href="' + createHref + '" data-action="create">' + ctaLabel + "</a>" +
-          '<a class="btn btn-outline" href="#/create-empty" data-action="create-empty">' + emptyLabel + "</a>" +
-        "</div>" +
-        disabled +
-        '<p class="auth-hint">Only ' + storeName(store) + "-eligible orders. Earliest due first. Personal-detergent orders stay on the list — staff decide.</p>" +
+        '<h1 class="flow-title">' + esc(title) + "</h1>" +
+        '<p class="flow-sub">' + esc(sub) + "</p>" +
+        blockedNote +
+        '<section class="card orders-card">' +
+          '<h2 class="group-label">Eligible at ' + esc(storeName(store)) + "</h2>" +
+          (list.length
+            ? "<ul>" + list.map(pickRow).join("") + "</ul>"
+            : '<p class="empty-group">No eligible orders at ' + esc(storeName(store)) + ".</p>") +
+        "</section>" +
+        '<form data-form="create"><div class="dock-pin">' +
+          '<p class="orders-summary dock-sum" data-selection-summary>' + esc(selectionSummary()) + "</p>" +
+          '<button class="btn" type="submit"' + (blocked ? " disabled" : "") + ">" + (editing ? "Save changes" : "Create planned batch") + "</button>" +
+        "</div></form>" +
       "</main>" +
+      confirmHtml() +
       switchSheet()
     );
   }
 
-  function plannedOrderRow(o) {
+  function memberRow(o) {
     return (
-      '<div class="order-row">' +
-        '<span class="onum">#' + o.id + "</span>" +
-        '<span class="name">' + esc(o.name) + "</span>" +
-        '<span class="bags">' + o.bags + (o.bags === 1 ? " bag" : " bags") + "</span>" +
-        '<span class="actions"><a class="text-btn" href="#/remove/' + o.id + '" data-remove="' + o.id + '">Remove</a></span>' +
-      "</div>"
+      '<li><div class="order-row member-row">' +
+        '<span class="ord-main">' + nameBlock(o, "ord-num", "ord-name", "ord-first") + "</span>" +
+        '<button type="button" class="remove-toggle" data-remove="' + o.id + '">Remove</button>' +
+      "</div></li>"
     );
   }
   function viewPlanned() {
     const b = state.batch;
     const empty = !b.orders.length;
-    const bags = bagTotal(b.orders);
-    const sendCls = empty ? "btn is-disabled" : "btn";
-    const sendHref = empty ? "#/planned" : "#/send";
     const list = empty
       ? '<p class="empty-group">Planned (empty)</p>'
-      : b.orders.map(plannedOrderRow).join("");
-    const emptyCopy = empty
-      ? '<p class="orders-summary">No ' + storeName(b.origin) + " orders in this batch yet. A Planned (empty) " + storeName(b.origin) + " batch can’t be sent until at least one " + storeName(b.origin) + " order is added.</p>"
-      : "";
+      : "<ul>" + b.orders.map(memberRow).join("") + "</ul>";
     return (
-      banner() +
-      header() +
-      '<main class="e2e-body">' +
+      chrome(false) +
+      '<div class="store-band"></div>' +
+      '<main class="e2e-body orders-screen">' +
         backRow("#/board", storeName(state.store) + " board") +
         '<h1 class="flow-title">' + esc(b.id) + "</h1>" +
-        '<p class="flow-sub">' + routeLabel(b.origin) + " · " +
-          (empty ? "Planned (empty)" : b.orders.length + " orders · " + bags + " bags · Planned") +
-        "</p>" +
-        emptyCopy +
-        '<div class="card orders-card">' +
-          '<div class="group-label">' + storeName(b.origin) + " orders</div>" +
-          list +
-        "</div>" +
+        '<p class="flow-sub">' + esc(routeLabel(b.origin)) + " · " +
+          (empty ? "Planned (empty)" : esc(countText(b.orders.length, "order", "orders"))) +
+          " · Planned</p>" +
+        (empty
+          ? '<p class="orders-summary">No ' + esc(storeName(b.origin)) + " orders in this batch yet. A Planned (empty) batch can’t be sent until at least one order is added.</p>"
+          : "") +
+        '<section class="card orders-card"><h2 class="group-label">Orders</h2>' + list + "</section>" +
         '<div class="btn-row">' +
-          '<a class="' + sendCls + '" href="' + sendHref + '" data-action="send">Mark sent</a>' +
-          '<a class="btn btn-outline" href="#/build">Add ' + storeName(b.origin) + " orders</a>" +
+          '<button type="button" class="btn" data-action="ask-send"' + (empty ? " disabled" : "") + ">Mark sent</button>" +
+          '<a class="btn btn-outline" href="#/build">Add orders</a>' +
+          '<button type="button" class="btn btn-outline btn-danger" data-action="ask-cancel">Cancel batch</button>' +
         "</div>" +
       "</main>" +
-      removeSheet()
+      removeSheet() +
+      confirmHtml()
     );
   }
 
-  function historyList(b) {
+  function accordion(kind, title, entries, origin, dest, phaseForStep) {
+    if (!entries.length) {
+      return (
+        '<div class="acc acc-empty"><h2 class="acc-kicker">' + esc(title) + "</h2><span>No handoffs yet.</span></div>"
+      );
+    }
+    const latest = entries[entries.length - 1];
+    const event = latestEvent(latest, origin, dest);
+    const count = stepText(phaseForStep);
+    const full = kind === "order"
+      ? '<span class="acc-kicker"><h2>' + esc(title) + "</h2></span>" +
+        '<span class="acc-latest"><span class="al1">' + esc(event.line) + '</span><span class="al3">' + esc(event.time) + "</span></span>" +
+        '<span class="acc-right"><span class="acc-count">' + esc(count) + "</span>" + CHEVRON + "</span>"
+      : '<span class="acc-kicker"><h2>' + esc(title) + "</h2></span>" +
+        '<span class="dot" aria-hidden="true"></span>' +
+        '<span class="acc-latest"><span class="al1">' + esc(describe(latest)) + "</span>" +
+          '<span class="al2"><b>' + esc(event.who) + "</b> · " + esc(event.store) + "</span>" +
+          '<span class="al3">' + esc(event.time) + "</span></span>" +
+        '<span class="acc-right"><span class="acc-count">' + esc(count) + "</span>" + CHEVRON + "</span>";
+    const slim = '<span class="acc-right"><span class="acc-count">' + esc(count) + "</span>" + CHEVRON + "</span>";
+    return (
+      '<details class="acc' + (kind === "order" ? " acc-order" : "") + '">' +
+        '<summary aria-label="' + esc(title + ", " + count) + '">' +
+          '<span class="acc-full">' + full + "</span>" +
+          '<span class="acc-slim">' + slim + "</span>" +
+        "</summary>" +
+        '<ol class="tl' + (kind === "order" ? " order-history" : "") + '">' +
+          entries.map(function (entry) { return timelineRow(entry, origin, dest); }).join("") +
+        "</ol>" +
+      "</details>"
+    );
+  }
+  function timelineRow(entry, origin, dest) {
+    const place = storeName(actingStore(origin || entry.origin, dest || entry.dest, entry.phase));
+    const back = isMoveBack(entry);
+    const cls = entry.pending ? "todo" : entry.current ? "cur" : back ? "exc" : "done";
+    const reason = entry.reason && !entry.pending
+      ? '<div class="exc-note">Reason: ' + esc(entry.reason) + "</div>"
+      : "";
+    const who = entry.pending
+      ? ""
+      : '<div class="by"><b>' + esc(staffLabel(entry.who)) + "</b> · " + esc(place) + "</div>";
+    const time = entry.pending ? "" : '<time class="at">' + esc(entry.time) + "</time>";
+    const tag = back ? '<span class="exc-tag">Exception</span>' : "";
+    return (
+      '<li class="' + cls + '"><span class="d" aria-hidden="true"></span><div>' +
+        '<div class="ph">' + esc(entry.pending ? phaseLabel(entry.phase) : describe(entry)) + tag + "</div>" +
+        who + reason +
+      "</div>" + time + "</li>"
+    );
+  }
+  function orderHistory(order, origin, dest) {
+    const entries = (order.history || []).map((h) => Object.assign({ origin: origin, dest: dest }, h));
+    return accordion("order", "Order history", entries, origin, dest, order.phase);
+  }
+  function batchHistory(b) {
+    const phase = historyPhase(b);
+    const currentIdx = PHASES.indexOf(phase);
     const recorded = {};
     (b.history || []).forEach((h) => {
-      const key = h.key || Object.keys(PHASE_LABEL).find((k) => PHASE_LABEL[k] === h.phase) || h.phase;
-      recorded[key] = h;
+      const key = h.key || h.phase;
+      if (!isMoveBack(h)) recorded[key] = h;
     });
-    const current = derivedPhase(b);
-    const currentIdx = PHASES.indexOf(current);
-    const items = PHASES.map((key, i) => {
+    let reached = currentIdx;
+    Object.keys(recorded).forEach((key) => {
+      const index = PHASES.indexOf(key);
+      if (index > reached) reached = index;
+    });
+    const rows = [];
+    PHASES.forEach((key) => {
       const rec = recorded[key];
-      let cls = " is-pending";
-      if (rec && i < currentIdx) cls = " is-done";
-      else if (rec && i === currentIdx) cls = " is-current";
-      else if (i < currentIdx) cls = " is-done";
-      else if (i === currentIdx) cls = " is-current";
-      const who = rec ? rec.who : "Not yet";
-      const when = rec ? rec.time : "";
-      const corr = rec && rec.note
-        ? '<div class="correction"><strong>' + esc(rec.title || "Note") + "</strong>" + esc(rec.note) +
-          '<span class="when">' + esc(rec.time) + "</span></div>"
-        : "";
-      return (
-        '<li class="step' + cls + '">' +
-          '<span class="dot"></span>' +
-          "<div><div class=\"step-phase\">" + PHASE_LABEL[key] + "</div>" +
-          '<div class="step-who">' + esc(who) + "</div>" + corr + "</div>" +
-          '<div class="when">' + esc(when) + "</div>" +
-        "</li>"
-      );
+      const index = PHASES.indexOf(key);
+      if (!rec || index > reached) return;
+      rows.push(Object.assign({}, rec, { phase: key, origin: b.origin, dest: b.dest, current: key === phase }));
     });
-    return '<ol class="timeline">' + items.join("") + "</ol>";
+    b.orders.forEach((o) => {
+      (o.history || []).forEach((h) => {
+        if (h.action === "stepBackOrder") {
+          rows.push(Object.assign({ origin: b.origin, dest: b.dest, orderId: o.id }, h));
+        }
+      });
+    });
+    PHASES.forEach((key, i) => {
+      if (i <= reached) return;
+      rows.push({ phase: key, pending: true, origin: b.origin, dest: b.dest });
+    });
+    if (!b.history || !b.history.length) {
+      return '<div class="acc acc-empty"><h2 class="acc-kicker">Handoff history</h2><span>No handoffs yet.</span></div>';
+    }
+    const match = (b.history || []).filter(function (h) {
+      return !isMoveBack(h) && (h.key || h.phase) === phase;
+    }).pop();
+    const summaryEntry = match || { phase: phase, who: STAFF_FULL, time: "", action: "" };
+    const event = latestEvent(summaryEntry, b.origin, b.dest);
+    const count = stepText(phase);
+    const status = phaseLabel(phase);
+    const items = rows.map((entry) => timelineRow(entry, b.origin, b.dest)).join("");
+    return (
+      '<details class="acc">' +
+        '<summary aria-label="Handoff history, ' + esc(status + ", " + event.who + " · " + event.store + ", " + event.time + ", " + count) + '">' +
+          '<span class="acc-full">' +
+            '<span class="acc-kicker"><h2>Handoff history</h2></span>' +
+            '<span class="dot" aria-hidden="true"></span>' +
+            '<span class="acc-latest"><span class="al1">' + esc(status) + "</span>" +
+              '<span class="al2"><b>' + esc(event.who) + "</b> · " + esc(event.store) + "</span>" +
+              '<span class="al3">' + esc(event.time) + "</span></span>" +
+            '<span class="acc-right"><span class="acc-count">' + esc(count) + "</span>" + CHEVRON + "</span>" +
+          "</span>" +
+          '<span class="acc-slim"><span class="acc-right"><span class="acc-count">' + esc(count) + "</span>" + CHEVRON + "</span></span>" +
+        "</summary>" +
+        '<ol class="tl">' + items + "</ol>" +
+      "</details>"
+    );
   }
 
-  function orderBadge(o) {
-    if (!o.phase || o.phase === "planned" || o.phase === "sent") return "";
-    if (o.phase === "ready") return '<span class="badge badge-ready">Ready</span>';
-    if (o.phase === "processing") return '<span class="badge badge-processing">Processing</span>';
-    if (o.phase === "received") return '<span class="badge badge-received">Received</span>';
-    return "";
+  function orderRow(o) {
+    const badge = '<span class="badge badge-' + badgeSlug(o.phase) + '">' + esc(phaseLabel(o.phase)) + "</span>";
+    const detergent = o.detergent ? '<span class="badge badge-hold">Personal detergent</span>' : "";
+    return (
+      '<button type="button" class="ord order-row" data-order-open="' + o.id + '" aria-label="' + esc(accessLabel(o) + ", " + phaseLabel(o.phase)) + '">' +
+        '<span class="ord-main">' + nameBlock(o, "ord-num", "ord-name", "ord-first") + "</span>" +
+        '<span class="ord-sub">' + badge + detergent + "</span>" +
+        '<span class="chev" aria-hidden="true">›</span>' +
+      "</button>"
+    );
   }
-  function batchOrderRow(o) {
-    const clickable = state.batch && (derivedPhase(state.batch) !== "planned");
-    const inner =
-      '<span class="onum">#' + o.id + "</span>" +
-      '<span class="name">' + esc(o.name) + "</span>" +
-      '<span class="bags">' + o.bags + (o.bags === 1 ? " bag" : " bags") + "</span>" +
-      orderBadge(o) +
-      (clickable ? '<span class="chev" aria-hidden="true">›</span>' : "");
-    if (!clickable) return '<div class="order-row">' + inner + "</div>";
-    return '<a class="order-row" href="#/order/' + o.id + '" data-order-open="' + o.id + '">' + inner + "</a>";
-  }
-
-  function batchButtons(b) {
+  function dockFor(b) {
     const dest = state.store === b.dest;
     const origin = state.store === b.origin;
     const phase = derivedPhase(b);
     const n = b.orders.length;
-    const remaining = processingCount(b);
-    let html = '<div class="btn-row" id="batch-actions">';
+    const processing = processingCount(b);
+    const waiting = receivedCount(b);
+    let button = "";
+    let hint = "";
     if (phase === "sent" && dest) {
-      html += '<a class="btn" href="#/received" data-action="received">Record received</a>';
-    } else if (phase === "received" && dest) {
-      html += '<a class="btn" href="#/processing" data-action="processing">Start processing</a>';
-    } else if ((phase === "processing") && dest) {
-      if (remaining > 0) {
-        html += '<a class="btn" href="#/mark-remaining" data-action="mark-remaining">Mark ' + remaining + " remaining ready</a>";
-      }
-      html += '<a class="btn btn-outline is-disabled" href="#" aria-disabled="true">Send return</a>';
-      html += '<p class="btn-hint">Available when all ' + n + " are ready</p>";
+      button = '<button type="button" class="btn dock-btn" data-action="ask-receive">Mark batch received</button>';
+    } else if (dest && processing > 0) {
+      button = '<button type="button" class="btn dock-btn" data-action="ask-mark-remaining">Mark ' + processing + " processing ready</button>";
+    } else if (dest && waiting > 1 && phase === "received") {
+      button = '<button type="button" class="btn dock-btn" data-action="ask-start-all">Start processing ' + waiting + " received orders</button>";
     } else if (phase === "ready" && dest) {
-      html += '<a class="btn" href="#/return-sent" data-action="return-sent">Send return</a>';
+      button = '<button type="button" class="btn dock-btn" data-action="ask-return">Mark return sent</button>';
     } else if (phase === "return-sent" && origin) {
-      html += '<a class="btn" href="#/returned" data-action="returned">Acknowledge returned</a>';
-    } else if (phase === "sent" && origin) {
-      html += '<a class="btn btn-outline" href="#/board" data-switch="' + b.dest + '">View on the ' + storeName(b.dest) + " board</a>";
-    } else if (phase === "return-sent" && dest) {
-      html += '<a class="btn btn-outline" href="#/board" data-switch="' + b.origin + '">View on the ' + storeName(b.origin) + " board</a>";
+      button = '<button type="button" class="btn dock-btn" data-action="ask-ack">Acknowledge return</button>';
     }
-    html += "</div>";
-    return html;
+    if (dest && n && (phase === "received" || phase === "processing")) {
+      hint = '<p class="btn-hint">Send return unlocks when all ' + n + " are ready</p>";
+    }
+    if (!button && !hint) return "";
+    return '<div class="dock-pin">' + button + hint + "</div>";
   }
-
-  function lockedNote(b) {
-    const phase = derivedPhase(b);
-    if (phase === "sent" && state.store !== b.dest) {
-      return '<p class="locked-note">This batch is on its way to ' + storeName(b.dest) + ". Open the " + storeName(b.dest) + " board to mark it received.</p>";
-    }
-    if (phase === "return-sent" && state.store !== b.origin) {
-      return '<p class="locked-note">The return is on its way to ' + storeName(b.origin) + ". Acknowledge it on the " + storeName(b.origin) + " board.</p>";
-    }
-    return '<p class="locked-note">Locked after sending — orders can’t be added. Travel step-backs are admin corrections.</p>';
-  }
-
   function viewBatch() {
     const b = state.batch;
-    const bags = bagTotal(b.orders);
     const phase = derivedPhase(b);
-    const ready = readyLabel(b);
-    const subBits = [routeLabel(b.origin), b.orders.length + " orders", bags + " bags"];
-    if (ready && phase === "processing") subBits.push(ready);
-    else if (phase === "ready") subBits.push("Ready for return");
-    else if (phase === "return-sent") subBits.push("Return sent");
-    else if (phase === "returned") subBits.push("Returned");
-    const orderSheet = state.sheet === "order" ? orderSheetHtml() : "";
-    const stepSheet = state.sheet === "stepback" ? stepbackSheetHtml() : "";
-    const bulkSheet = state.sheet === "mark-remaining" ? markRemainingSheetHtml() : "";
+    const total = b.orders.length;
+    const ready = readyCount(b);
+    const showCount = phase === "received" || phase === "processing" || phase === "ready" || phase === "planned" || phase === "return-sent" || phase === "returned";
+    const progressLabel = phase === "returned"
+      ? total + " of " + total + " returned"
+      : phase === "return-sent"
+        ? total + " returning"
+        : ready + " of " + total + " ready";
+    const cells = [];
+    for (let i = 0; i < total; i++) cells.push("<i" + (i < ready ? ' class="on"' : "") + "></i>");
+    const progress = showCount
+      ? '<div class="prog" role="img" aria-label="' + esc(progressLabel) + '"><div class="prog-top"><span>' + esc(progressLabel) + "</span></div>" +
+        (total ? '<div class="prog-bar" aria-hidden="true">' + cells.join("") + "</div>" : "") + "</div>"
+      : "";
+    const lock = phase !== "planned"
+      ? '<p class="lock-line"><span class="lock-lbl">' + LOCK + "Locked</span><span class=\"lock-why\">No more orders after sending.</span></p>"
+      : "";
+    const dock = dockFor(b);
     return (
-      banner() +
-      header() +
-      '<main class="e2e-body">' +
-        backRow("#/board", storeName(state.store) + " board") +
-        '<h1 class="flow-title">' + esc(b.id) + "</h1>" +
-        '<p class="flow-sub">' + subBits.join(" · ") + "</p>" +
-        lockedNote(b) +
-        (ready ? '<p class="orders-summary">' + ready + "</p>" : "") +
-        '<div class="card orders-card"><div class="group-label">Orders</div>' +
-          b.orders.map(batchOrderRow).join("") +
+      chrome(false) +
+      '<main class="e2e-page batch-screen" data-screen="batch-detail">' +
+        '<div class="store-band"></div>' +
+        '<div class="e2e-body' + (dock ? " has-dock" : "") + '">' +
+          backRow("#/board", storeName(state.store) + " board") +
+          '<div class="bd-head"><h1 class="flow-title">' + esc(b.id) + "</h1>" +
+            '<span class="badge badge-' + badgeSlug(phase) + '">' + esc(phaseLabel(phase)) + "</span></div>" +
+          '<p class="meta-line"><span class="route">' + esc(storeName(b.origin)) + ' <span class="arrow">→</span> ' + esc(storeName(b.dest)) + "</span>" +
+            "<span>" + esc(countText(total, "order", "orders")) + "</span></p>" +
+          lock +
+          progress +
+          '<div class="card ords"><h2 class="group-label">Orders</h2>' +
+            (b.orders.length ? b.orders.map(orderRow).join("") : '<p class="empty-group">No remaining orders.</p>') +
+          "</div>" +
+          batchHistory(b) +
         "</div>" +
-        '<div class="card history-card"><div class="group-label">Handoff history</div>' + historyList(b) + "</div>" +
-        batchButtons(b) +
+        dock +
       "</main>" +
-      orderSheet + stepSheet + bulkSheet +
+      orderSheetHtml() +
+      stepbackSheetHtml() +
+      confirmHtml() +
       toastHtml()
     );
   }
 
   function viewProfile() {
     return (
-      banner() +
-      header() +
-      '<main class="e2e-body">' +
+      chrome(false) +
+      '<main class="e2e-body profile-page">' +
         backRow("#/board", storeName(state.store) + " board") +
         '<h1 class="flow-title">Profile</h1>' +
         '<p class="flow-sub">This is the account that will be recorded on handoffs.</p>' +
         '<div class="card profile-card"><dl>' +
-          "<dt>Name</dt><dd>" + esc(STAFF_FULL) + "</dd>" +
+          "<dt>Name</dt><dd>" + esc(staffLabel(STAFF_FULL)) + "</dd>" +
           "<dt>Role</dt><dd>" + esc(ROLE) + "</dd>" +
           "<dt>Registered number</dt><dd>" + esc(formatPhone(state.phone || DEMO_PHONE)) + "</dd>" +
           "<dt>Store</dt><dd>Not tied to a store. Switch boards to work SoHo or East Village.</dd>" +
         "</dl></div>" +
+        '<p class="profile-signout"><button type="button" class="btn btn-outline btn-danger" data-signout>Sign out</button></p>' +
       "</main>"
     );
   }
 
-  function orderHistoryHtml(order) {
-    const items = (order.history || []).map((h) => {
-      const cls = h.stepback ? ' class="stepback"' : "";
-      const reason = h.reason
-        ? '<span class="reason">Stepped back from ' + esc(PHASE_LABEL[h.from] || h.from) + ". Reason: “" + esc(h.reason) + ".”</span>"
-        : "";
-      return (
-        "<li" + cls + '><span class="phase">' + esc(PHASE_LABEL[h.phase] || h.phase) + "</span>" +
-        '<span class="who-when">' + esc(h.who) + " · " + esc(h.time) + "</span>" + reason + "</li>"
-      );
-    }).join("");
-    return '<div class="group-label">Order history</div><ol class="order-history">' + items + "</ol>";
-  }
-  function stampLine(order) {
-    const last = (order.history || [])[order.history.length - 1];
-    if (!last) return "";
-    let line = last.who + " · " + last.time;
-    if (order.phase === "ready" && !last.stepback) line = last.who + " marked ready · " + last.time;
-    if (order.phase === "processing" && !last.stepback) line = last.who + " started processing · " + last.time;
-    if (order.phase === "received" && !last.stepback) line = last.who + " marked received · " + last.time;
-    if (last.stepback) line = last.who + " stepped back · " + last.time;
-    return (
-      '<div class="stamp"><strong>' + esc(PHASE_LABEL[order.phase] || order.phase) + "</strong>" +
-      esc(line) + "</div>"
-    );
-  }
-  function orderActions(order) {
+  function orderCard(order) {
     const b = state.batch;
-    const dest = b && state.store === b.dest;
-    const travel = !b || derivedPhase(b) === "sent" || derivedPhase(b) === "return-sent" || derivedPhase(b) === "returned" || derivedPhase(b) === "planned";
-    if (!dest || travel) {
-      return '<a class="sheet-cancel" href="#/batch" data-action="cancel-sheet">Close</a>';
+    const dest = state.store === b.dest;
+    const phase = order.phase;
+    const editable = dest && phase !== "sent" && phase !== "planned" && phase !== "return-sent" && phase !== "returned";
+    const advance = editable && (phase === "received" || phase === "processing");
+    const back = editable && (phase === "processing" || phase === "ready");
+    const forwardLabel = phase === "received" ? "Start processing" : "Mark ready";
+    const backLabel = phase === "processing" ? "Move order back to Received" : "Move order back to Processing";
+    const backTo = phase === "processing" ? "received" : "processing";
+    const firstReady = b.orders.filter((o) => o.phase === "ready")[0];
+    const showHint = firstReady && firstReady.id === order.id;
+    const last = (order.history || []).slice().reverse().find((h) => h.action !== "correctSentMembership");
+    const event = last ? latestEvent(last, b.origin, b.dest) : null;
+    const menu = state.orderMenu && back
+      ? '<div class="more-menu" role="menu"><button type="button" role="menuitem" data-action="stepback" data-id="' + order.id + '" data-to="' + backTo + '">' + esc(backLabel) + "</button></div>"
+      : "";
+    let actions = "";
+    if (showHint) {
+      actions += '<div class="info-band">Ready for return<small>Send return unlocks once all ' + b.orders.length + " are ready (" + readyCount(b) + " of " + b.orders.length + " now)</small></div>";
     }
-    if (order.phase === "processing") {
-      return (
-        '<a class="btn" href="#/mark-ready" data-action="mark-ready" data-id="' + order.id + '">Mark ready</a>' +
-        '<a class="btn btn-outline" href="#/stepback" data-action="stepback" data-id="' + order.id + '" data-to="received">Move back to Received</a>' +
-        '<a class="sheet-cancel" href="#/batch" data-action="cancel-sheet">Cancel</a>'
-      );
+    if (advance || back) {
+      actions += '<div class="act-row">';
+      if (advance) {
+        actions += '<button type="button" class="btn btn-order" data-action="' + (phase === "received" ? "ask-order-process" : "ask-mark-ready") + '" data-id="' + order.id + '">' + esc(forwardLabel) + "</button>";
+      }
+      if (back) {
+        actions += '<button type="button" class="more-btn" aria-haspopup="menu" aria-expanded="' + (state.orderMenu ? "true" : "false") + '" aria-label="More actions for this order" data-action="order-menu"><span class="sr-only">More actions for this order</span>' + DOTS + "</button>";
+      }
+      actions += "</div>" + menu;
     }
-    if (order.phase === "ready") {
-      return (
-        '<a class="btn btn-outline" href="#/stepback" data-action="stepback" data-id="' + order.id + '" data-to="processing">Move back to Processing</a>' +
-        '<a class="sheet-cancel" href="#/batch" data-action="cancel-sheet">Close</a>'
-      );
-    }
-    if (order.phase === "received") {
-      return (
-        '<a class="btn" href="#/order-process" data-action="order-process" data-id="' + order.id + '">Start processing</a>' +
-        '<a class="sheet-cancel" href="#/batch" data-action="cancel-sheet">Close</a>'
-      );
-    }
-    return '<a class="sheet-cancel" href="#/batch" data-action="cancel-sheet">Close</a>';
+    const name = displayName(order);
+    return (
+      '<article class="ocard">' +
+        '<div class="ocard-id">' +
+          '<span class="ocard-num">#' + esc(order.id) + "</span>" +
+          '<div class="ocard-who">' +
+            (name.primary ? '<h3 class="ocard-name">' + esc(name.primary) + "</h3>" : "") +
+            (name.secondary ? '<span class="ocard-first">' + esc(name.secondary) + "</span>" : "") +
+          "</div>" +
+        "</div>" +
+        '<div class="ocard-status"><span class="badge badge-' + badgeSlug(phase) + '">' + esc(phaseLabel(phase)) + "</span>" +
+          (stepOf(phase) ? '<span class="step-text">' + esc(stepText(phase)) + "</span>" : "") +
+        "</div>" +
+        '<dl class="ocard-facts"><div class="fact"><dt>Route</dt><dd>' + esc(routeLabel(b.origin)) + "</dd></div></dl>" +
+        (event ? '<div class="ocard-last"><span class="av" aria-hidden="true">' + esc(event.line.slice(0, 1)) + "</span><div><b>" + esc(event.line) + "</b><small>" + esc(event.time) + "</small></div></div>" : "") +
+        (actions ? '<div class="ocard-next">' + actions + "</div>" : "") +
+      "</article>"
+    );
   }
   function orderSheetHtml() {
+    if (state.sheet !== "order") return "";
     const order = findOrder(state.sheetId);
-    if (!order) return "";
+    if (!order || !state.batch) return "";
     const b = state.batch;
     return (
       '<div class="sheet-backdrop">' +
-        '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">' +
-          '<h2 id="sheet-title">#' + order.id + " " + esc(order.name) + "</h2>" +
-          "<p>" + storeName(b.origin) + " · " + order.bags + (order.bags === 1 ? " bag" : " bags") + " · in " + esc(b.id) + "</p>" +
-          stampLine(order) +
-          '<p class="proposal-note">Orders move one phase at a time. Send, receive, and return stay on the batch.</p>' +
-          orderHistoryHtml(order) +
-          orderActions(order) +
-        "</div>" +
-      "</div>"
-    );
-  }
-  function stepbackSheetHtml() {
-    const order = findOrder(state.stepbackId);
-    if (!order) return "";
-    const to = state.stepbackTo;
-    const toLabel = PHASE_LABEL[to];
-    const fromLabel = PHASE_LABEL[order.phase];
-    return (
-      '<div class="sheet-backdrop">' +
-        '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">' +
-          '<h2 id="sheet-title">Move back to ' + toLabel + "</h2>" +
-          "<p>#" + order.id + " " + esc(order.name) + " is " + fromLabel + ". This moves it one phase, to " + toLabel + ". A reason is required and will be added to this order’s history.</p>" +
-          '<label class="field-label" for="reason">Reason</label>' +
-          '<textarea id="reason" name="reason" required placeholder="Why are you stepping this order back?"></textarea>' +
-          '<a class="btn is-disabled" id="confirm-stepback" href="#/confirm-stepback" data-action="confirm-stepback" aria-disabled="true">Move back to ' + toLabel + "</a>" +
-          '<a class="sheet-cancel" href="#/order/' + order.id + '" data-action="cancel-stepback">Cancel</a>' +
-        "</div>" +
-      "</div>"
-    );
-  }
-  function markRemainingSheetHtml() {
-    const b = state.batch;
-    const left = b.orders.filter((o) => o.phase === "processing");
-    const n = left.length;
-    if (!n) return "";
-    const names = left.map((o) => "#" + o.id + " " + o.name).join(" and ");
-    const after = readyCount(b) + n;
-    return (
-      '<div class="sheet-backdrop">' +
-        '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">' +
-          '<h2 id="sheet-title">Mark ' + n + " remaining ready</h2>" +
-          "<p>Mark " + esc(names) + " ready? The batch will show " + after + " of " + b.orders.length + " ready" +
-          (after === b.orders.length ? " and become Ready for return." : ".") + "</p>" +
-          '<a class="btn" href="#/confirm-mark-remaining" data-action="confirm-mark-remaining">Mark ' + n + " orders ready</a>" +
-          '<a class="sheet-cancel" href="#/batch" data-action="cancel-sheet">Cancel</a>' +
-        "</div>" +
-      "</div>"
-    );
-  }
-  function switchSheet() {
-    const other = state.store === "soho" ? "East Village" : "SoHo";
-    const n = state.selected.length;
-    const msg = "Switching to " + other + " clears " + n + " selected " + storeName(state.store) + " " + (n === 1 ? "order" : "orders") + ".";
-    const hidden = state.sheet === "switch" ? "" : " hidden";
-    return (
-      '<div id="switch-confirm" class="sheet-backdrop"' + hidden + ">" +
-        '<div class="sheet" role="dialog" aria-modal="true">' +
-          "<h2>Switch store</h2>" +
-          "<p>" + msg + "</p>" +
-          '<a class="btn" href="#/confirm-switch" data-action="confirm-switch">Switch store</a>' +
-          '<a class="sheet-cancel" href="#/cancel-sheet" data-action="cancel-sheet">Cancel</a>' +
-        "</div>" +
-      "</div>"
-    );
-  }
-  function removeSheet() {
-    const id = state.removeId;
-    const order = id && state.batch ? state.batch.orders.find((o) => o.id === id) : null;
-    const hidden = state.sheet === "remove" && order ? "" : " hidden";
-    const label = order ? "#" + order.id + " " + order.name : "this order";
-    return (
-      '<div id="remove-sheet" class="sheet-backdrop"' + hidden + ">" +
-        '<div class="sheet" role="dialog" aria-modal="true">' +
-          "<h2>Remove order</h2>" +
-          "<p>Remove " + esc(label) + " from " + (state.batch ? esc(state.batch.id) : "this batch") + "? This undoes adding it. A note is required.</p>" +
-          '<label class="field-label" for="remove-note">Note</label>' +
-          '<textarea id="remove-note" required placeholder="Why is this order coming out of the batch?">Customer asked to hold this bag until tomorrow’s move.</textarea>' +
-          '<a class="btn" href="#/confirm-remove" data-action="confirm-remove">Remove from batch</a>' +
-          '<a class="sheet-cancel" href="#/cancel-sheet" data-action="cancel-sheet">Cancel</a>' +
+        '<div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(accessLabel(order)) + '">' +
+          '<h2 class="sr-only">' + esc(accessLabel(order)) + "</h2>" +
+          '<p class="back-row sheet-back"><button type="button" class="back-btn" data-action="cancel-sheet">' +
+            '<span class="back-arrow" aria-hidden="true">←</span> ' + esc(b.id) +
+          "</button></p>" +
+          orderCard(order) +
+          orderHistory(order, b.origin, b.dest) +
+          '<button type="button" class="sheet-cancel" data-action="cancel-sheet">Close</button>' +
         "</div>" +
       "</div>"
     );
   }
 
-  /* ---------- actions ---------- */
+  function noteMax() {
+    const chip = state.stepbackChip;
+    if (!chip || chip === "other") return REASON_LIMIT;
+    const label = chip === "wrong" ? "Wrong order" : "Mislabeled";
+    return Math.max(0, REASON_LIMIT - (label + REASON_JOIN).length);
+  }
+  function savedReason() {
+    const chip = state.stepbackChip;
+    const note = String(state.stepbackNote || "").trim().slice(0, noteMax());
+    if (chip === "other") return note;
+    if (chip === "mislabeled" || chip === "wrong") {
+      const label = chip === "wrong" ? "Wrong order" : "Mislabeled";
+      return note ? label + REASON_JOIN + note : label;
+    }
+    return "";
+  }
+  function chipReady() {
+    const saved = savedReason();
+    const chip = state.stepbackChip;
+    const note = String(state.stepbackNote || "").trim();
+    return saved.length > 0 && saved.length <= REASON_LIMIT &&
+      (chip === "mislabeled" || chip === "wrong" || (chip === "other" && note.length > 0));
+  }
+  function stepbackSheetHtml() {
+    if (state.sheet !== "stepback") return "";
+    const order = findOrder(state.stepbackId);
+    if (!order) return "";
+    const to = state.stepbackTo;
+    const other = state.stepbackChip === "other";
+    const noteLabel = other ? "Add a note (required)" : "Add a note (optional)";
+    const ready = chipReady() && !state.stepbackAlert;
+    const chips = [
+      ["mislabeled", "Mislabeled"],
+      ["wrong", "Wrong order"],
+      ["other", "Other"]
+    ].map((pair) => {
+      const on = state.stepbackChip === pair[0];
+      return '<button type="button" class="rchip' + (on ? " is-on" : "") + '" aria-pressed="' + (on ? "true" : "false") + '" data-action="chip" data-chip="' + pair[0] + '">' + pair[1] + "</button>";
+    }).join("");
+    const alert = state.stepbackAlert
+      ? '<div class="banner banner-warn" role="alert"><p>' + esc(state.stepbackAlert) + '</p><button type="button" class="btn btn-outline" data-action="refresh-batch">Refresh batch</button></div>'
+      : "";
+    return sheetWrap(
+      "Move back to " + esc(phaseLabel(to)) + "?",
+      alert +
+      "<p>" + esc(phaseLabel(order.phase)) + " → " + esc(phaseLabel(to)) + ". A reason is required and is saved in the order history.</p>" +
+      '<form data-form="stepback">' +
+        '<span class="field-label" id="reason-label">Reason for correction</span>' +
+        '<div class="rchips" role="group" aria-labelledby="reason-label">' + chips + "</div>" +
+        '<label class="field-label" for="move-note">' + esc(noteLabel) + "</label>" +
+        '<input id="move-note" class="input note-input" maxlength="' + noteMax() + '" value="' + esc(state.stepbackNote || "") + '"' +
+          (other ? " required" : "") + ' aria-label="' + esc(noteLabel) + '" placeholder="' + esc(noteLabel) + '" />' +
+        '<button class="btn btn-ink" id="confirm-stepback" type="submit"' + (ready ? "" : " disabled") + ">Move back</button>" +
+      "</form>" +
+      '<button type="button" class="sheet-cancel" data-action="cancel-stepback">Cancel</button>'
+    );
+  }
+
+  function confirmOrders(orders) {
+    return '<ul class="cf-list">' + orders.map((o) => {
+      const name = displayName(o);
+      const plain = name.primary.replaceAll(NBH, "-").replaceAll(NBS, NBS);
+      const html = esc(plain).replace(/-/g, "-<wbr>");
+      return '<li><span class="cf-num">#' + esc(o.id) + '</span><span class="cf-nm"><b>' + html + '</b></span><span class="badge badge-' + badgeSlug(o.phase) + '">' + esc(phaseLabel(o.phase)) + "</span></li>";
+    }).join("") + "</ul>";
+  }
+  let focusStack = [];
+  let focusMode = "auto";
+  let pendingFocus = null;
+  let lastSheetKey = "";
+  function sheetKey() {
+    if (!state.sheet) return "";
+    return [state.sheet, state.sheetId || "", state.stepbackId || "", (state.confirm && state.confirm.yes) || "", state.removeId || ""].join(":");
+  }
+  function focusSelector(el) {
+    if (!el || !el.getAttribute) return null;
+    if (el.id) return "#" + el.id;
+    const order = el.getAttribute("data-order-open");
+    if (order) return 'button.ord[data-order-open="' + CSS.escape(order) + '"]';
+    const remove = el.getAttribute("data-remove");
+    if (remove) return '[data-remove="' + CSS.escape(remove) + '"]';
+    const switched = el.getAttribute("data-switch");
+    if (switched) return '[data-switch="' + switched + '"]';
+    const action = el.getAttribute("data-action");
+    const id = el.getAttribute("data-id");
+    if (action && id) return '[data-action="' + action + '"][data-id="' + CSS.escape(id) + '"]';
+    if (el.classList && el.classList.contains("dock-btn")) return ".dock-pin .dock-btn";
+    if (action) return '[data-action="' + action + '"]';
+    return null;
+  }
+  function rememberFocus(el) {
+    const sel = focusSelector(el);
+    if (sel) focusStack.push(sel);
+  }
+  function takeFocusTarget() {
+    while (focusStack.length) {
+      const el = document.querySelector(focusStack.pop());
+      if (el) return el;
+    }
+    return null;
+  }
+  function focusableIn(root) {
+    return Array.prototype.filter.call(root.querySelectorAll("a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), summary"), function (el) {
+      if (el.closest("[inert]")) return false;
+      const details = el.closest("details");
+      if (details && !details.open && el.tagName !== "SUMMARY") return false;
+      return el.getClientRects().length > 0;
+    });
+  }
+  function focusSheet(sheet) {
+    const items = focusableIn(sheet);
+    (items[0] || sheet).focus();
+  }
+  function trapSheetTab(e) {
+    if (e.key !== "Tab" || !state.sheet) return;
+    const sheet = document.querySelector(".sheet");
+    if (!sheet) return;
+    const items = focusableIn(sheet);
+    if (!items.length) {
+      e.preventDefault();
+      sheet.focus();
+      return;
+    }
+    const first = items[0];
+    const last = items[items.length - 1];
+    const active = document.activeElement;
+    if (e.shiftKey && (active === first || !sheet.contains(active))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (active === last || !sheet.contains(active))) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+  function openConfirm(spec) {
+    rememberFocus(document.activeElement);
+    focusMode = "auto";
+    state.confirm = spec;
+    state.sheet = "confirm";
+    state.orderMenu = false;
+    save();
+    render();
+  }
+  function confirmHtml() {
+    if (state.sheet !== "confirm" || !state.confirm) return "";
+    const c = state.confirm;
+    return sheetWrap(
+      esc(c.title),
+      "<p>" + esc(c.prompt) + "</p>" +
+      (c.orders ? confirmOrders(c.orders) : "") +
+      '<button type="button" class="btn" data-action="confirm-yes">' + esc(c.label || c.title) + "</button>" +
+      '<button type="button" class="sheet-cancel" data-action="cancel-confirm">Cancel</button>'
+    );
+  }
+  function switchSheet() {
+    if (state.sheet !== "switch") return "";
+    const other = state.store === "soho" ? "East Village" : "SoHo";
+    const n = state.selected.length;
+    const msg = "Switching to " + other + " clears " + n + " selected " + storeName(state.store) + " " + (n === 1 ? "order" : "orders") + ".";
+    return sheetWrap(
+      "Switch store",
+      "<p>" + esc(msg) + "</p>" +
+      '<button type="button" class="btn" data-action="confirm-switch">Switch store</button>' +
+      '<button type="button" class="sheet-cancel" data-action="cancel-sheet">Cancel</button>'
+    );
+  }
+  function removeSheet() {
+    if (state.sheet !== "remove") return "";
+    const order = state.removeId && state.batch ? state.batch.orders.find((o) => o.id === state.removeId) : null;
+    if (!order) return "";
+    return sheetWrap(
+      "Remove order",
+      "<p>Remove " + esc(accessLabel(order)) + " from " + esc(state.batch.id) + "? This undoes adding it. A note is required.</p>" +
+      '<label class="field-label" for="remove-note">Reason for removing #' + esc(order.id) + "</label>" +
+      '<textarea id="remove-note" required placeholder="Why is this order coming out of the batch?">Customer asked to hold this bag until tomorrow’s move.</textarea>' +
+      '<button type="button" class="btn" data-action="confirm-remove">Remove</button>' +
+      '<button type="button" class="sheet-cancel" data-action="cancel-sheet">Cancel</button>'
+    );
+  }
+
   function nextHeroId(store) {
     return store === "soho" ? "SOHO-B014" : "EV-B011";
   }
   function seedOrder(src) {
+    const t = nowET();
     return {
       id: src.id,
-      name: src.name,
+      first: src.first,
+      last: src.last,
+      initial: src.initial || "",
       bags: src.bags,
       due: src.due,
+      detergent: !!src.detergent,
       phase: "planned",
-      history: [{ phase: "planned", who: STAFF, time: nowET() }]
+      history: [{ phase: "planned", action: "create", who: STAFF_FULL, time: t }]
     };
   }
   function createBatch(empty) {
@@ -893,19 +1231,29 @@
     const store = state.store;
     const catalog = ordersFor(store);
     const chosen = empty ? [] : catalog.filter((o) => state.selected.indexOf(o.id) !== -1);
-    const dest = store === "soho" ? "ev" : "soho";
     const t = nowET();
     state.batch = {
       id: nextHeroId(store),
       origin: store,
-      dest: dest,
+      dest: store === "soho" ? "ev" : "soho",
       phase: "planned",
       orders: chosen.map(seedOrder),
-      history: [{ phase: PHASE_LABEL.planned, who: STAFF, time: t, key: "planned" }],
-      meta: ""
+      history: [{ phase: "planned", action: "create", who: STAFF_FULL, time: t, key: "planned" }]
     };
     state.selected = [];
     state.sheet = null;
+    state.confirm = null;
+    save();
+    go("planned");
+  }
+  function addSelectedToBatch() {
+    const catalog = ordersFor(state.store);
+    catalog.filter((o) => state.selected.indexOf(o.id) !== -1).forEach((src) => {
+      if (!state.batch.orders.some((o) => o.id === src.id)) state.batch.orders.push(seedOrder(src));
+    });
+    state.selected = [];
+    state.sheet = null;
+    state.confirm = null;
     save();
     go("planned");
   }
@@ -913,14 +1261,16 @@
     const b = state.batch;
     if (!b || !b.orders.length || b.phase !== "planned") return false;
     const t = nowET();
-    stampBatch(b, "sent");
+    stampBatch(b, "sent", { action: "send", time: t });
     b.orders.forEach((o) => {
       o.phase = "sent";
-      o.history = (o.history || []).concat([{ phase: "sent", who: STAFF, time: t }]);
+      o.history = (o.history || []).concat([{ phase: "sent", action: "send", who: STAFF_FULL, time: t }]);
     });
-    b.meta = "sent " + t;
+    state.store = b.dest;
     state.sheet = null;
+    state.confirm = null;
     save();
+    showToast("Marked " + b.id + " sent.");
     return true;
   }
   function sendBatch() {
@@ -934,24 +1284,9 @@
     const note = ta ? ta.value.trim() : "";
     if (!note || !state.batch || !state.removeId) return;
     const id = state.removeId;
-    const order = state.batch.orders.find((o) => o.id === id);
     state.batch.orders = state.batch.orders.filter((o) => o.id !== id);
-    if (order) {
-      const planned = state.batch.history.find((h) => h.key === "planned");
-      if (planned) {
-        planned.title = "Removed #" + order.id + " " + order.name + " ";
-        planned.note = note;
-      } else {
-        state.batch.history.push({
-          phase: PHASE_LABEL.planned,
-          key: "planned",
-          who: STAFF,
-          time: nowET(),
-          title: "Removed #" + order.id + " " + order.name + ". ",
-          note: note
-        });
-      }
-    }
+    const planned = state.batch.history.find((h) => h.key === "planned");
+    if (planned) planned.reason = note;
     state.sheet = null;
     state.removeId = null;
     save();
@@ -961,28 +1296,32 @@
     const b = state.batch;
     if (!b || derivedPhase(b) !== "sent" || state.store !== b.dest) return;
     const t = nowET();
-    stampBatch(b, "received");
+    stampBatch(b, "received", { action: "receive", time: t });
     b.orders.forEach((o) => {
       o.phase = "received";
-      o.history = (o.history || []).concat([{ phase: "received", who: STAFF, time: t }]);
+      o.history = (o.history || []).concat([{ phase: "received", action: "receive", who: STAFF_FULL, time: t }]);
     });
-    b.meta = "";
     state.sheet = null;
+    state.confirm = null;
     save();
     go("batch");
   }
   function startProcessing() {
     const b = state.batch;
-    if (!b || derivedPhase(b) !== "received" || state.store !== b.dest) return;
+    if (!b || state.store !== b.dest) return;
     const t = nowET();
-    stampBatch(b, "processing");
+    let any = false;
     b.orders.forEach((o) => {
       if (o.phase === "received") {
         o.phase = "processing";
-        o.history = (o.history || []).concat([{ phase: "processing", who: STAFF, time: t }]);
+        o.history = (o.history || []).concat([{ phase: "processing", action: "startProcessing", who: STAFF_FULL, time: t }]);
+        any = true;
       }
     });
+    if (!any) return;
+    if (b.phase === "received" || b.phase === "sent") stampBatch(b, "processing", { action: "startProcessing", time: t });
     state.sheet = null;
+    state.confirm = null;
     save();
     go("batch");
   }
@@ -990,45 +1329,58 @@
     const b = state.batch;
     const order = findOrder(id);
     if (!b || !order || order.phase !== "processing") return;
-    stampOrder(order, "ready");
-    if (allReady(b) && b.phase !== "ready" && b.phase !== "return-sent" && b.phase !== "returned") {
-      stampBatch(b, "ready");
-    }
-    const n = readyCount(b);
-    showToast(STAFF + " marked #" + order.id + " " + order.name + " ready · " + n + " of " + b.orders.length + " ready.");
+    stampOrder(order, "ready", { action: "markReady" });
+    if (allReady(b) && b.phase !== "ready" && b.phase !== "return-sent" && b.phase !== "returned") stampBatch(b, "ready", { action: "markReady" });
+    showToast(staffLabel(STAFF_FULL) + " marked #" + order.id + " " + displayName(order).primary.replaceAll(NBH, "-") + " ready · " + readyCount(b) + " of " + b.orders.length + " ready.");
     state.sheet = null;
     state.sheetId = null;
+    state.confirm = null;
     save();
     go("batch");
   }
   function startOrderProcessing(id) {
     const order = findOrder(id);
-    if (!order || order.phase !== "received") return;
-    stampOrder(order, "processing");
-    if (state.batch && derivedPhase(state.batch) === "processing" && state.batch.phase === "received") {
-      stampBatch(state.batch, "processing");
+    const b = state.batch;
+    if (!order || order.phase !== "received" || !b) return;
+    stampOrder(order, "processing", { action: "startProcessing" });
+    if (derivedPhase(b) === "processing" && (b.phase === "received" || b.phase === "sent")) {
+      stampBatch(b, "processing", { action: "startProcessing" });
     }
-    state.sheet = "order";
-    state.sheetId = id;
+    state.sheet = null;
+    state.confirm = null;
+    state.sheetId = null;
     save();
     go("batch");
   }
   function confirmStepback() {
-    const ta = document.getElementById("reason");
-    const reason = ta ? ta.value.trim() : "";
     const order = findOrder(state.stepbackId);
     const to = state.stepbackTo;
-    if (!reason || !order || !to) return;
+    if (!chipReady() || !order || !to || state.stepbackAlert) return;
+    try {
+      // Sample only. There is no second writer here; this flag shows the
+      // in-sheet rejection the app uses when the batch changed underneath a save.
+      if (sessionStorage.getItem("laverie-demo-conflict") === "1") {
+        sessionStorage.removeItem("laverie-demo-conflict");
+        state.stepbackAlert = "This batch changed, refresh.";
+        save();
+        render();
+        return;
+      }
+    } catch (e) { /* sessionStorage is optional */ }
     const from = order.phase;
     if (!(from === "ready" && to === "processing") && !(from === "processing" && to === "received")) return;
-    stampOrder(order, to, { stepback: true, from: from, reason: reason });
-    if (state.batch && state.batch.phase === "ready" && !allReady(state.batch)) {
-      state.batch.phase = "processing";
-    }
+    const reason = savedReason();
+    focusMode = "restore";
+    stampOrder(order, to, { action: "stepBackOrder", from: from, reason: reason });
+    if (state.batch && state.batch.phase === "ready" && !allReady(state.batch)) state.batch.phase = "processing";
     state.sheet = "order";
     state.sheetId = order.id;
     state.stepbackId = null;
     state.stepbackTo = null;
+    state.stepbackChip = "";
+    state.stepbackNote = "";
+    state.stepbackAlert = "";
+    state.orderMenu = false;
     save();
     go("batch");
   }
@@ -1036,36 +1388,44 @@
     const b = state.batch;
     if (!b) return;
     const left = b.orders.filter((o) => o.phase === "processing");
-    const n = left.length;
-    if (!n) return;
+    if (!left.length) return;
     const t = nowET();
     left.forEach((o) => {
       o.phase = "ready";
-      o.history = (o.history || []).concat([{ phase: "ready", who: STAFF, time: t }]);
+      o.history = (o.history || []).concat([{ phase: "ready", action: "markReady", who: STAFF_FULL, time: t }]);
     });
-    if (allReady(b)) stampBatch(b, "ready");
-    showToast(STAFF + " marked " + n + " orders ready · " + readyCount(b) + " of " + b.orders.length + " ready.");
+    if (allReady(b)) stampBatch(b, "ready", { action: "markReady", time: t });
+    showToast("Marked " + left.length + " processing ready · " + readyCount(b) + " of " + b.orders.length + " ready.");
     state.sheet = null;
+    state.confirm = null;
     save();
     go("batch");
   }
   function sendReturn() {
     const b = state.batch;
     if (!b || !allReady(b) || state.store !== b.dest) return;
-    stampBatch(b, "return-sent");
-    b.meta = "return sent " + nowET();
+    stampBatch(b, "return-sent", { action: "sendReturn" });
+    state.store = b.origin;
     state.sheet = null;
+    state.confirm = null;
     save();
     go("batch");
   }
   function acknowledgeReturned() {
     const b = state.batch;
     if (!b || derivedPhase(b) !== "return-sent" || state.store !== b.origin) return;
-    stampBatch(b, "returned");
-    b.meta = "returned " + nowET();
+    stampBatch(b, "returned", { action: "acknowledgeReturn" });
     state.sheet = null;
+    state.confirm = null;
     save();
     go("batch");
+  }
+  function cancelBatch() {
+    state.batch = null;
+    state.sheet = null;
+    state.confirm = null;
+    save();
+    go("board");
   }
   function signOut() {
     state.signedIn = false;
@@ -1081,6 +1441,8 @@
     if (id === state.store) return;
     const onBuild = route() === "build" && state.selected.length && !force;
     if (onBuild) {
+      rememberFocus(document.activeElement);
+      focusMode = "auto";
       state.sheet = "switch";
       state.pendingStore = id;
       save();
@@ -1088,13 +1450,25 @@
       return;
     }
     state.store = id;
-    state.selected = id === "soho" ? ["1842", "1851", "1837", "1860"] : ["1912", "1920", "1908", "1933"];
+    state.selected = id === "soho" ? ["2417", "2423", "2431", "2438"] : ["2408", "2412", "2419", "2460"];
     state.pendingStore = null;
     state.sheet = null;
     state.menuOpen = false;
     state.filterOpen = false;
     save();
     go("board");
+  }
+  function askReceive() {
+    const b = state.batch;
+    if (!b) return;
+    openConfirm({
+      title: "Mark batch received",
+      label: "Mark batch received",
+      prompt: "This marks all " + b.orders.length + " orders in " + b.id + " as received at " + storeName(state.store) + ".",
+      orders: b.orders,
+      yes: "receive",
+      back: "batch"
+    });
   }
 
   function onClick(e) {
@@ -1116,34 +1490,14 @@
       switchStore(sw.getAttribute("data-switch"));
       return;
     }
-    const section = e.target.closest("[data-section]");
-    if (section && e.target.matches("input[type=checkbox]")) {
-      const key = section.getAttribute("data-section");
-      const hidden = state.hiddenSections.slice();
-      const i = hidden.indexOf(key);
-      if (section.checked) {
-        if (i !== -1) hidden.splice(i, 1);
-      } else if (i === -1) hidden.push(key);
-      state.hiddenSections = hidden;
-      save();
-      render();
-      return;
-    }
-    const toggle = e.target.closest("[data-order]");
-    if (toggle && !e.target.closest("[data-order-open]")) {
-      const id = toggle.getAttribute("data-order");
-      const i = state.selected.indexOf(id);
-      if (i === -1) state.selected.push(id);
-      else state.selected.splice(i, 1);
-      save();
-      render();
-      return;
-    }
     const open = e.target.closest("[data-order-open]");
     if (open) {
       e.preventDefault();
+      rememberFocus(open);
+      focusMode = "auto";
       state.sheet = "order";
       state.sheetId = open.getAttribute("data-order-open");
+      state.orderMenu = false;
       save();
       go("batch");
       return;
@@ -1151,6 +1505,8 @@
     const rm = e.target.closest("[data-remove]");
     if (rm) {
       e.preventDefault();
+      rememberFocus(rm);
+      focusMode = "auto";
       state.sheet = "remove";
       state.removeId = rm.getAttribute("data-remove");
       save();
@@ -1163,17 +1519,27 @@
         state.menuOpen = false;
         render();
       }
+      if (state.orderMenu && !e.target.closest(".more-btn") && !e.target.closest(".more-menu")) {
+        state.orderMenu = false;
+        render();
+      }
       return;
     }
-    const act = actEl.getAttribute("data-action");
-    if (actEl.classList.contains("is-disabled") || actEl.getAttribute("aria-disabled") === "true") {
+    if (actEl.disabled || actEl.getAttribute("aria-disabled") === "true") {
       e.preventDefault();
       return;
     }
+    const act = actEl.getAttribute("data-action");
     if (act === "menu") {
       e.preventDefault();
       state.menuOpen = !state.menuOpen;
       state.filterOpen = false;
+      render();
+      return;
+    }
+    if (act === "menu-close") {
+      e.preventDefault();
+      state.menuOpen = false;
       render();
       return;
     }
@@ -1196,7 +1562,7 @@
       state.savedHidden = state.hiddenSections.slice();
       state.filterOpen = false;
       save();
-      showToast("Saved as your default on this phone.");
+      showToast("Sections saved.");
       render();
       return;
     }
@@ -1206,19 +1572,184 @@
       render();
       return;
     }
-    if (act === "create") {
+    if (act === "ask-send") {
       e.preventDefault();
-      createBatch(false);
+      const b = state.batch;
+      const many = b.orders.length !== 1;
+      openConfirm({
+        title: "Mark sent",
+        prompt: many
+          ? "Mark " + b.id + " and all " + b.orders.length + " orders as sent?"
+          : "Mark " + b.id + " and its order as sent?",
+        yes: "send",
+        back: "planned"
+      });
       return;
     }
-    if (act === "create-empty") {
+    if (act === "ask-cancel") {
       e.preventDefault();
-      createBatch(true);
+      openConfirm({
+        title: "Cancel batch",
+        prompt: "Cancel " + state.batch.id + " and release its orders?",
+        yes: "cancel-batch",
+        back: "planned"
+      });
       return;
     }
-    if (act === "send") {
+    if (act === "ask-receive") {
       e.preventDefault();
-      sendBatch();
+      askReceive();
+      return;
+    }
+    if (act === "ask-start-all") {
+      e.preventDefault();
+      const n = receivedCount(state.batch);
+      openConfirm({
+        title: "Start processing " + n + " received orders",
+        prompt: "Start processing " + n + " received orders for " + state.batch.id + "?",
+        yes: "start-all",
+        back: "batch"
+      });
+      return;
+    }
+    if (act === "ask-mark-remaining") {
+      e.preventDefault();
+      const left = state.batch.orders.filter((o) => o.phase === "processing");
+      openConfirm({
+        title: "Mark " + left.length + " processing ready",
+        prompt: "Mark " + left.length + " processing ready for " + state.batch.id + "?",
+        orders: left,
+        yes: "mark-remaining",
+        back: "batch"
+      });
+      return;
+    }
+    if (act === "ask-return") {
+      e.preventDefault();
+      openConfirm({
+        title: "Mark return sent",
+        prompt: "Mark return sent for " + state.batch.id + "?",
+        yes: "return",
+        back: route() === "board" ? "board" : "batch"
+      });
+      return;
+    }
+    if (act === "ask-ack") {
+      e.preventDefault();
+      openConfirm({
+        title: "Acknowledge return",
+        prompt: "Acknowledge return for " + state.batch.id + "?",
+        yes: "ack",
+        back: route() === "board" ? "board" : "batch"
+      });
+      return;
+    }
+    if (act === "ask-order-process" || act === "ask-mark-ready") {
+      e.preventDefault();
+      const id = actEl.getAttribute("data-id");
+      const order = findOrder(id);
+      const label = act === "ask-order-process" ? "Start processing" : "Mark ready";
+      openConfirm({
+        title: label,
+        prompt: label + " for " + state.batch.id + "?",
+        orders: order ? [order] : null,
+        yes: act === "ask-order-process" ? "order-process" : "mark-ready",
+        id: id,
+        back: "order"
+      });
+      return;
+    }
+    if (act === "confirm-yes") {
+      e.preventDefault();
+      focusMode = "restore";
+      const yes = state.confirm && state.confirm.yes;
+      const id = state.confirm && state.confirm.id;
+      if (yes === "send") sendBatch();
+      else if (yes === "receive") markReceived();
+      else if (yes === "start-all") startProcessing();
+      else if (yes === "mark-remaining") confirmMarkRemaining();
+      else if (yes === "return") sendReturn();
+      else if (yes === "ack") acknowledgeReturned();
+      else if (yes === "mark-ready") markOrderReady(id);
+      else if (yes === "order-process") startOrderProcessing(id);
+      else if (yes === "cancel-batch") cancelBatch();
+      else if (yes === "empty") createBatch(true);
+      return;
+    }
+    if (act === "cancel-confirm") {
+      e.preventDefault();
+      focusMode = "restore";
+      const back = state.confirm && state.confirm.back;
+      state.confirm = null;
+      if (back === "order") state.sheet = "order";
+      else state.sheet = null;
+      save();
+      render();
+      return;
+    }
+    if (act === "cancel-sheet") {
+      e.preventDefault();
+      focusMode = "restore";
+      state.sheet = null;
+      state.removeId = null;
+      state.sheetId = null;
+      state.pendingStore = null;
+      state.orderMenu = false;
+      state.confirm = null;
+      save();
+      render();
+      return;
+    }
+    if (act === "confirm-switch") {
+      e.preventDefault();
+      focusMode = "restore";
+      const to = state.pendingStore;
+      state.sheet = null;
+      switchStore(to, true);
+      return;
+    }
+    if (act === "order-menu") {
+      e.preventDefault();
+      state.orderMenu = !state.orderMenu;
+      focusMode = "keep";
+      pendingFocus = ".more-btn";
+      render();
+      return;
+    }
+    if (act === "stepback") {
+      e.preventDefault();
+      state.stepbackId = actEl.getAttribute("data-id");
+      state.stepbackTo = actEl.getAttribute("data-to");
+      state.stepbackChip = "";
+      state.stepbackNote = "";
+      state.stepbackAlert = "";
+      rememberFocus(document.querySelector(".more-btn") || actEl);
+      focusMode = "auto";
+      state.orderMenu = false;
+      state.sheet = "stepback";
+      save();
+      render();
+      return;
+    }
+    if (act === "chip") {
+      e.preventDefault();
+      state.stepbackChip = actEl.getAttribute("data-chip");
+      state.stepbackNote = String(state.stepbackNote || "").slice(0, noteMax());
+      focusMode = "keep";
+      pendingFocus = "#move-note";
+      render();
+      const input = document.getElementById("move-note");
+      if (input) input.focus();
+      return;
+    }
+    if (act === "cancel-stepback") {
+      e.preventDefault();
+      focusMode = "restore";
+      state.sheet = "order";
+      state.sheetId = state.stepbackId;
+      state.stepbackAlert = "";
+      save();
+      render();
       return;
     }
     if (act === "confirm-remove") {
@@ -1226,88 +1757,42 @@
       confirmRemove();
       return;
     }
-    if (act === "cancel-sheet") {
+    if (act === "refresh-batch") {
       e.preventDefault();
+      focusMode = "restore";
+      state.stepbackAlert = "";
       state.sheet = null;
-      state.removeId = null;
-      state.sheetId = null;
-      state.pendingStore = null;
-      save();
-      render();
-      return;
-    }
-    if (act === "confirm-switch") {
-      e.preventDefault();
-      const to = state.pendingStore;
-      state.sheet = null;
-      switchStore(to, true);
-      return;
-    }
-    if (act === "received") {
-      e.preventDefault();
-      markReceived();
-      return;
-    }
-    if (act === "processing") {
-      e.preventDefault();
-      startProcessing();
-      return;
-    }
-    if (act === "return-sent") {
-      e.preventDefault();
-      sendReturn();
-      return;
-    }
-    if (act === "returned") {
-      e.preventDefault();
-      acknowledgeReturned();
-      return;
-    }
-    if (act === "mark-ready") {
-      e.preventDefault();
-      markOrderReady(actEl.getAttribute("data-id"));
-      return;
-    }
-    if (act === "order-process") {
-      e.preventDefault();
-      startOrderProcessing(actEl.getAttribute("data-id"));
-      return;
-    }
-    if (act === "stepback") {
-      e.preventDefault();
-      state.stepbackId = actEl.getAttribute("data-id");
-      state.stepbackTo = actEl.getAttribute("data-to");
-      state.sheet = "stepback";
-      save();
-      render();
-      return;
-    }
-    if (act === "cancel-stepback") {
-      e.preventDefault();
-      state.sheet = "order";
-      state.sheetId = state.stepbackId;
       state.stepbackId = null;
       state.stepbackTo = null;
+      state.stepbackChip = "";
+      state.stepbackNote = "";
       save();
       render();
+    }
+  }
+
+  function onChange(e) {
+    const input = e.target;
+    if (input.matches && input.matches("[data-order]")) {
+      const id = input.getAttribute("data-order");
+      const i = state.selected.indexOf(id);
+      if (input.checked && i === -1) state.selected.push(id);
+      if (!input.checked && i !== -1) state.selected.splice(i, 1);
+      save();
+      const sum = document.querySelector("[data-selection-summary]");
+      if (sum) sum.textContent = selectionSummary();
       return;
     }
-    if (act === "confirm-stepback") {
-      e.preventDefault();
-      confirmStepback();
-      return;
-    }
-    if (act === "mark-remaining") {
-      e.preventDefault();
-      state.sheet = "mark-remaining";
+    if (input.matches && input.matches("[data-section]")) {
+      const key = input.getAttribute("data-section");
+      const hidden = state.hiddenSections.slice();
+      const i = hidden.indexOf(key);
+      if (input.checked) {
+        if (i !== -1) hidden.splice(i, 1);
+      } else if (i === -1) hidden.push(key);
+      state.hiddenSections = hidden;
       save();
       render();
-      return;
-    }
-    if (act === "confirm-mark-remaining") {
-      e.preventDefault();
-      confirmMarkRemaining();
-      return;
     }
   }
 
@@ -1339,28 +1824,56 @@
       state.store = "soho";
       save();
       go("board");
+      return;
+    }
+    if (kind === "create") {
+      const editing = state.batch && state.batch.phase === "planned" && state.batch.origin === state.store;
+      if (state.batch && !editing && state.batch.phase !== "returned") return;
+      const n = eligibleList().filter((o) => state.selected.indexOf(o.id) !== -1).length;
+      if (editing) {
+        if (!n) {
+          showToast("Choose orders to add or remove.");
+          render();
+          return;
+        }
+        addSelectedToBatch();
+        return;
+      }
+      if (!n) {
+        openConfirm({
+          title: "Create planned batch",
+          prompt: "Create an empty planned batch?",
+          yes: "empty",
+          back: "build"
+        });
+        return;
+      }
+      createBatch(false);
+      return;
+    }
+    if (kind === "stepback") {
+      confirmStepback();
     }
   }
 
-  function bindStepbackReason() {
-    const ta = document.getElementById("reason");
+  function bindMoveNote() {
+    const input = document.getElementById("move-note");
     const btn = document.getElementById("confirm-stepback");
-    if (!ta || !btn) return;
-    function sync() {
-      const ok = ta.value.trim().length > 0;
-      btn.classList.toggle("is-disabled", !ok);
-      btn.setAttribute("aria-disabled", ok ? "false" : "true");
-    }
-    ta.addEventListener("input", sync);
-    sync();
+    if (!input || !btn) return;
+    input.addEventListener("input", function () {
+      const max = noteMax();
+      if (input.value.length > max) input.value = input.value.slice(0, max);
+      state.stepbackNote = input.value;
+      const ready = chipReady() && !state.stepbackAlert;
+      btn.disabled = !ready;
+    });
   }
   function bindRemoveNote() {
     const ta = document.getElementById("remove-note");
     const btn = document.querySelector("[data-action=confirm-remove]");
     if (!ta || !btn) return;
     function sync() {
-      const ok = ta.value.trim().length > 0;
-      btn.classList.toggle("is-disabled", !ok);
+      btn.disabled = !ta.value.trim();
     }
     ta.addEventListener("input", sync);
     sync();
@@ -1368,13 +1881,11 @@
 
   function applyBody(r) {
     const body = document.body;
-    const screen = r === "batch" ? (state.sheet === "order" && state.sheetId ? "order-" + state.sheetId : "batch-locked") : r;
-    body.setAttribute("data-screen", screen);
+    body.setAttribute("data-screen", r);
     body.classList.toggle("menu-open", !!state.menuOpen);
-    body.classList.toggle("store-soho", state.store === "soho");
-    body.classList.toggle("store-ev", state.store === "ev");
-    if (!body.classList.contains("page")) body.classList.add("page");
-    if (!body.classList.contains("e2e-page")) body.classList.add("e2e-page");
+    body.classList.toggle("store-soho", state.signedIn && state.store === "soho");
+    body.classList.toggle("store-ev", state.signedIn && state.store === "ev");
+    body.classList.add("page", "e2e-page");
   }
 
   function render() {
@@ -1400,46 +1911,83 @@
     if (r === "code-sent" && typeof bindLaverieOtp === "function") bindLaverieOtp(app);
     if (r === "phone") {
       const input = document.getElementById("phone");
-      if (input) {
-        input.addEventListener("input", () => {
-          input.value = formatPhone(input.value);
-        });
-      }
+      if (input) input.addEventListener("input", function () { input.value = formatPhone(input.value); });
     }
-    if (r === "batch") {
-      bindStepbackReason();
-      if (state.toast) {
-        requestAnimationFrame(function () {
-          const actions = document.getElementById("batch-actions");
-          if (actions) actions.scrollIntoView({ block: "end", behavior: "instant" });
-        });
-      }
-    }
-    if (r === "planned") bindRemoveNote();
-    if (r === "board" && state.batch && !state.filterOpen && !state.menuOpen) {
+    if (state.sheet === "stepback") bindMoveNote();
+    if (state.sheet === "remove") bindRemoveNote();
+    bindSheetFocus();
+    if (r === "board" && state.batch && !state.filterOpen && !state.menuOpen && !state.sheet) {
       requestAnimationFrame(function () {
-        const hero = document.querySelector("a.batch-row");
+        const hero = document.querySelector(".bt.is-hero");
         if (hero) hero.scrollIntoView({ block: "center", behavior: "instant" });
       });
     }
   }
 
   document.addEventListener("click", onClick);
+  document.addEventListener("change", onChange);
   document.addEventListener("submit", onSubmit);
   window.addEventListener("hashchange", render);
+  function bindSheetFocus() {
+    const app = document.getElementById("app");
+    const backdrop = app && app.querySelector(".sheet-backdrop");
+    const key = sheetKey();
+    const changed = key !== lastSheetKey;
+    if (backdrop) {
+      Array.prototype.forEach.call(app.children, function (child) {
+        child.inert = child !== backdrop;
+      });
+      const sheet = backdrop.querySelector(".sheet");
+      if (sheet && !sheet.hasAttribute("tabindex")) sheet.tabIndex = -1;
+      if (focusMode === "keep" && pendingFocus) {
+        const el = document.querySelector(pendingFocus);
+        pendingFocus = null;
+        if (el) el.focus();
+        else if (sheet) focusSheet(sheet);
+      } else if (focusMode === "restore") {
+        const el = takeFocusTarget();
+        if (el && backdrop.contains(el)) el.focus();
+        else if (sheet) focusSheet(sheet);
+      } else if (changed && sheet) focusSheet(sheet);
+    } else if (focusMode === "restore" || (lastSheetKey && !key)) {
+      const el = takeFocusTarget();
+      if (el) el.focus();
+    }
+    focusMode = "auto";
+    pendingFocus = null;
+    lastSheetKey = key;
+  }
 
-  document.addEventListener(
-    "pointerdown",
-    (e) => {
-      const el = document.createElement("span");
-      el.className = "tap-ripple";
-      el.style.left = e.clientX + "px";
-      el.style.top = e.clientY + "px";
-      document.body.appendChild(el);
-      setTimeout(() => el.remove(), 450);
-    },
-    { passive: true }
-  );
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Tab") trapSheetTab(e);
+    if (e.key === "Escape" && state.sheet) {
+      focusMode = "restore";
+      if (state.sheet === "stepback") {
+        state.sheet = "order";
+        state.sheetId = state.stepbackId;
+      } else if (state.sheet === "confirm" && state.confirm && state.confirm.back === "order") {
+        state.sheet = "order";
+        state.confirm = null;
+      } else {
+        state.sheet = null;
+        state.confirm = null;
+        state.sheetId = null;
+        state.removeId = null;
+        state.pendingStore = null;
+      }
+      state.orderMenu = false;
+      render();
+    }
+  });
+
+  document.addEventListener("pointerdown", function (e) {
+    const el = document.createElement("span");
+    el.className = "tap-ripple";
+    el.style.left = e.clientX + "px";
+    el.style.top = e.clientY + "px";
+    document.body.appendChild(el);
+    setTimeout(function () { el.remove(); }, 450);
+  }, { passive: true });
 
   if (new URLSearchParams(location.search).get("reset") === "1") {
     localStorage.removeItem(KEY);
